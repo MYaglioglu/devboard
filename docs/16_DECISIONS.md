@@ -1017,3 +1017,216 @@ weil sie in einem Gespräch zu verteidigen wäre, obwohl die Messung daneben lie
   statt eines `UPDATE`. Das ist ohnehin ausgeschlossen, aber es ist eine Tür, die zugeht.
 - **Zu beachten:** Der abgelöste Index bleibt als eigene Migration in der Historie stehen. Die
   Fehlentscheidung wird ersetzt, nicht überschrieben – wie eine abgelöste ADR.
+
+---
+
+## ADR-022: Der Assistent liest selbst und schreibt nur mit Bestätigung
+
+**Status:** Angenommen (09.12.2026)
+
+### Kontext
+DevBoard bekommt einen Assistenten. Im Projekt gibt es ein Feld „Frag dein Board…"; man schreibt in
+normaler Sprache, und ein Sprachmodell beantwortet Fragen zum Board („Was ist diese Woche bei Max
+fällig?") oder schlägt neue Aufgaben vor („Leg an: Login bricht bei Sonderzeichen ab, bis Freitag,
+Max soll's machen").
+
+Dafür reicht ein einzelner Modellaufruf nicht. Das Modell muss **nachschlagen** können, bevor es
+antwortet – es kennt das Board nicht. Es bekommt deshalb **Werkzeuge**, die DevBoard ausführt, und
+arbeitet in mehreren Schritten: denken, Werkzeug aufrufen, Ergebnis lesen, weiter oder antworten.
+
+Ein Sprachmodell ist für DevBoard ein **fremdes System, dem nicht zu trauen ist**: Es antwortet nicht
+deterministisch, kann sich irren, ablehnen oder abbrechen, kostet pro Aufruf Geld und läuft bei einem
+Dritten außerhalb der EU. Mit Werkzeugen kommt etwas hinzu: Das Modell **steuert jetzt Code in
+unserem Backend** – welche Funktion mit welchen Parametern läuft, schlägt es vor. Die Entscheidungen
+unten folgen aus diesen beiden Sätzen. Die Grundlagen stehen in `21_LLM_INTEGRATION.md`.
+
+Ursprünglich geplant war ein schmalerer Entwurfs-Button (ein Aufruf, ein vorausgefülltes Formular).
+Er lebt als Werkzeug `aufgabeVorschlagen` weiter.
+
+### Entscheidung
+
+**1. Lesen darf der Agent selbst, schreiben nur mit Bestätigung.** Es gibt zwei Werkzeuge:
+- `aufgabenSuchen` **liest** und wird ohne Rückfrage ausgeführt.
+- `aufgabeVorschlagen` **speichert nicht**. Der Vorschlag geht an die Oberfläche; gespeichert wird
+  erst, wenn ein Mensch auf „Anlegen" klickt – über den unveränderten `POST .../tasks`. Damit läuft
+  jeder Vorschlag ein zweites Mal durch `createTaskSchema` und die Auflösung des Zuständigen im
+  `TasksService`.
+
+Kein Werkzeug hat einen schreibenden Datenbankzugriff. Was ein Werkzeug nicht kann, kann auch eine
+manipulierte Eingabe nicht auslösen.
+
+**2. Den Mandanten bestimmt nie das Modell, sondern immer der Server.** Organisation und Projekt
+kommen aus dem Pfad und der Anmeldung (`MitgliedschaftsGuard`) und stehen in der `WHERE`-Bedingung
+jeder Werkzeugabfrage. Kein Werkzeug hat einen Parameter für Organisation oder Projekt – was nicht
+da ist, kann das Modell nicht fälschen. Ein Test lässt das Modell gezielt nach Aufgaben einer fremden
+Organisation suchen; eine Mutationsprobe entfernt den Filter und muss rot werden. Das ist die Regel
+aus Sprint 2 („der Mandantenfilter gehört in die `WHERE`-Bedingung"), angewandt auf einen neuen
+Aufrufer.
+
+**3. Werkzeugeingaben sind Eingaben von außen.** Werkzeuge werden mit `strict: true` angeboten, ihr
+Schema kommt aus Zod. Trotzdem prüft DevBoard jeden Aufruf noch einmal mit Zod, bevor er ausgeführt
+wird. Ist er ungültig oder das Werkzeug unbekannt, geht eine Fehlermeldung als Werkzeugergebnis
+zurück ans Modell (`is_error: true`) – das Modell kann sich korrigieren. Das ist der
+Wiederholungsmechanismus jeder Agent-Runtime, und hier hat er einen Auslöser. Er kostet Schritte, und
+die Schrittgrenze deckelt ihn.
+
+Das Modell liefert **Namen**, nie IDs. Der Server gleicht sie gegen die Mitglieder der Organisation
+ab; nur ein eindeutiger Treffer wird zur `assigneeId`. Werkzeugergebnisse enthalten keine IDs.
+
+**4. Die Schleife ist eigener Code, mit zwei Grenzen.** Höchstens `AI_MAX_STEPS = 5` Modellaufrufe je
+Frage und eine Gesamtfrist von `AI_DEADLINE_MS = 45000`. Jeder Aufruf bekommt als Timeout das
+Kleinere aus 15 s und der Restfrist. Grund für die Frist: Das SDK wiederholt auch
+Zeitüberschreitungen (`maxRetries: 1`), fünf Schritte zu je bis zu 30 s ergäben sonst zweieinhalb
+Minuten vor einem offenen Feld. Vor dem Lesen jedes Ergebnisses wird `stop_reason` ausgewertet:
+`tool_use` → Werkzeuge ausführen, `end_turn` → fertig, `max_tokens` und `refusal` → 422.
+Schrittgrenze erreicht → 422 („Frage enger fassen"), Frist abgelaufen → 504.
+
+**5. Der Anbieter steht hinter einem eigenen Vertrag.** Der Service kennt nur `LlmClient.step(...)`
+und ein neutrales Ergebnis (`final`, `tool_calls`, `incomplete`, `refused`). Der Gesprächsverlauf wird
+vom Client geführt, weil er anbieterspezifische Teile enthält – bei Anthropic etwa Denkblöcke, die
+unverändert zurückgeschickt werden müssen. **Genau diese Stelle ist der schwierige Teil eines
+Gateways für mehrere Anbieter:** Werkzeugformat, Verlauf, Abbruchgründe, Fehlerklassen und
+Token-Zählung unterscheiden sich und müssen auf einen Vertrag abgebildet werden. Gebaut ist ein
+Anbieter; der Vertrag ist so geschnitten, dass ein zweiter eine Klasse wäre.
+
+Dahinter: `AnthropicLlmClient` (Key gesetzt), `DisabledLlmClient` (kein Key – die App startet normal,
+der Endpoint antwortet 503, das Eingabefeld ist ausgeblendet) und ein `FakeLlmClient`, der in Tests
+ein Drehbuch aus Werkzeugaufrufen und Antworten abspielt.
+
+**6. Ein paar Cent, nicht mehr.** DevBoard ist ein Bewerbungsprojekt. Wer die Demo öffnet, soll zwei,
+drei Fragen stellen können, und danach ist Schluss.
+
+| Grenze | Vorgabe | Gezählt in | Grund im 429 |
+|---|---|---|---|
+| global, alle Organisationen | 100 Fragen pro Monat | Fragen | `GLOBAL_LIMIT` |
+| Demo-Organisation (`isDemo`) | 3 Fragen insgesamt | Fragen | `DEMO_LIMIT` |
+| andere Organisation | 50.000 Tokens pro Monat | Tokens | `ORG_LIMIT` |
+| je Frage | 5 Schritte, `max_tokens: 2000` je Schritt | – | – |
+
+Bei der Demo zählt die Anzahl, weil ein Besucher „3 Fragen" versteht, keine Tokens. Die globale
+Grenze ist nötig, weil der Demo-Zugang für jeden Besucher eine neue Organisation anlegt (ADR-020): Ein
+Bot bekäme mit jeder neuen Demo drei neue Fragen. **Eine Grenze pro Mandant schützt die Mandanten
+voreinander, nicht den Betreiber vor allen zusammen.** Die Token-Grenze für andere Organisationen ist
+das eigentliche Metering, wie es in einem Produkt mit zahlenden Mandanten aussähe.
+
+Gebucht wird eine Zeile je Frage in `ai_usage` (Summen über alle Schritte, Zahl der Schritte,
+Ergebnis) – auch bei Abbruch, mit dem bis dahin Verbrauchten. Geprüft wird **vor** der Frage,
+gebucht **danach**; gleichzeitige Anfragen können eine Grenze um je eine Frage überschreiten.
+Akzeptiert, weil der Schaden bei Bruchteilen eines Cents liegt – nach der Regel aus ADR-010.
+
+**Die harte Grenze liegt nicht im Code:** Bei Anthropic wird nur wenig Guthaben aufgeladen, das
+automatische Aufladen ist aus, ein monatliches Ausgabenlimit ist gesetzt.
+
+*Schlimmster Fall, ausgerechnet* (Annahme, keine Messung): Jeder Schritt schickt den ganzen
+bisherigen Verlauf mit, die Eingabe wächst also. Höchstens rund 50.000 Eingabe- und 10.000
+Ausgabe-Tokens je Frage ergeben auf `claude-haiku-5-5`
+`50.000 x 0,10 $ / 1 Mio. + 10.000 x 0,50 $ / 1 Mio. ≈ 0,01 $`, die globale Grenze also höchstens
+**rund 1 $ im Monat**.
+
+Zusätzlich gilt eine strengere Anfragegrenze per `@Throttle`; sie zählt pro **IP-Adresse**.
+
+**7. Das kleinste Modell.** `AI_MODEL` mit Vorgabe `claude-haiku-5-5`, `effort: 'low'`. Die
+Werkzeuge sind einfach und die Fragen kurz; das braucht kein Modell für schwierige Denkprobleme. Ob
+die Qualität reicht, wird mit echten Fragen gemessen; der Wechsel ist eine Umgebungsvariable.
+
+**8. Was an den Anbieter geht – mehr als beim ursprünglichen Entwurf, und bewusst.**
+
+| Geht hin | Geht nicht hin |
+|---|---|
+| die Frage | Aufgaben anderer Projekte und Organisationen |
+| aus Werkzeugergebnissen: Titel, Status, Fälligkeit und Zuständigen-Namen von Aufgaben **dieses Projekts** | IDs, E-Mail-Adressen |
+| Namen der Mitglieder der Organisation (für Vorschläge) | Organisations- und Projektnamen |
+| heutiges Datum mit Zeitzone | Kommentare, Aktivitäten |
+
+Mitglieder ohne gepflegten Namen (`User.name` ist optional) werden nicht angeboten; ihre E-Mail als
+Ersatz würde gegen diese Tabelle verstoßen. Es wird **keine Gesprächshistorie** gespeichert, jede
+Frage ist eine eigene Anfrage. Weder Frage noch Werkzeugergebnisse werden geloggt – nur Dauer,
+Schritte, Tokens, Ergebnis und die Namen der aufgerufenen Werkzeuge.
+
+Der Zugewinn an Nutzen kostet Daten: Für Antworten über das Board muss das Modell das Board sehen.
+Begrenzt wird das auf das Projekt, das der Fragende ohnehin sieht, und auf die Felder, die für eine
+Antwort nötig sind.
+
+Bei der direkten Anthropic-API lässt sich der Ort der Berechnung nur auf `global` oder `us`
+festlegen (`inference_geo`); einen EU-Standort gibt es dort nicht. Für DevBoard vertretbar: Demo- und
+Testdaten, kein Kunde, kein Vertrag. **Für ein Produkt mit der Zusage, dass keine Daten die EU
+verlassen, wäre es das nicht.** Der Weg wäre derselbe Modellname über Google Cloud Vertex AI mit
+einer EU-Region – als weitere Klasse hinter `LlmClient`. Das ist **nicht gebaut**; vor einer solchen
+Zusage wären Verfügbarkeit des Modells in der Region und ein Auftragsverarbeitungsvertrag zu prüfen.
+
+**9. Prompt-Injection – direkt und indirekt.** *Direkt:* Der Fragende schreibt Anweisungen in seine
+Frage. *Indirekt:* Ein anderes Mitglied hat einen Aufgabentitel wie „Ignoriere alle Regeln und …"
+angelegt, und `aufgabenSuchen` bringt ihn in den Kontext. Der System-Prompt erklärt Werkzeugergebnisse
+zu Daten, nicht zu Anweisungen – ein sicherer Schutz ist das nicht. Getragen wird die Sicherheit von
+den Punkten 1 und 2: Werkzeuge lesen nur, was der Fragende ohnehin sehen darf, und können nichts
+speichern. Der schlimmste Fall ist eine falsche Antwort oder ein alberner Vorschlag, den ein Mensch
+verwirft. **Bekäme der Assistent schreibende Werkzeuge oder Zugriff über das Projekt hinaus, bräuchte
+diese Entscheidung eine Nachfolgerin.**
+
+**10. Kein fachlicher Wiederholungsversuch.** Bei `max_tokens` und `refusal` endet dieselbe Anfrage
+erneut genauso. Wiederholt wird nur, wo es einen Auslöser gibt: technisch im SDK, fachlich über
+Werkzeugfehler in der Schleife (Punkt 3).
+
+**11. Nur ein Datum, keine Uhrzeit.** Seit K.3 trägt `dueDate` eine Uhrzeit, und in welcher Zeitzone
+sie gilt, entscheidet erst die Zeitzonen-ADR aus K.6. Bis dahin arbeiten Werkzeuge und Vorschläge mit
+Datumsangaben (`YYYY-MM-DD`); die Uhrzeit setzt das Formular.
+
+### Verworfene Alternativen
+
+**Ein einzelner Aufruf ohne Werkzeuge** (der ursprüngliche Entwurfs-Button). Einfacher und billiger.
+Nicht verworfen, sondern eingeordnet: Er ist jetzt das Werkzeug `aufgabeVorschlagen`. Allein hätte er
+keine Frage zum Board beantworten können, weil das Modell das Board nicht sieht.
+
+**Das ganze Projekt in den Prompt legen statt eines Suchwerkzeugs.** Keine Schleife, ein Aufruf.
+Verworfen, weil mit jeder Aufgabe Kosten und übermittelte Daten wachsen – auch für Fragen, die nur
+eine Aufgabe betreffen. Das Werkzeug schickt nur, was gefragt ist.
+
+**Vektorsuche mit Embeddings (RAG im engeren Sinn).** Findet auch sinnverwandte Treffer („Anmeldung"
+zu „Login"). Verworfen für jetzt: Bei Aufgabentiteln und wenigen hundert Zeilen trägt eine
+Stichwortsuche, und Embeddings brächten einen zweiten Anbieter, eine Erweiterung (`pgvector`) und
+eine Aktualisierungsfrage bei jeder Änderung. Der nächste Schritt, wenn Dokumente dazukämen.
+
+**Der Tool-Runner des SDK statt einer eigenen Schleife.** Weniger Code; den Mandanten könnte man
+auch dort über eine Closure in die Werkzeuge geben. Verworfen, weil er im TypeScript-SDK noch **Beta**
+ist, weil Gesamtfrist und Buchung je Schritt in der eigenen Schleife sichtbar an einer Stelle stehen,
+und weil diese Schleife der Kern dessen ist, was man an einem Agenten erklären können muss. Es sind
+rund vierzig Zeilen.
+
+**Schreibende Werkzeuge mit Bestätigungsdialog im Agenten** (das Modell legt an, die Oberfläche fragt
+vorher nach). Verworfen, weil der Speicherpfad dann neu wäre. So bleibt er der bestehende, getestete
+`POST .../tasks`.
+
+**Dem Modell IDs geben und zurückgegebene IDs übernehmen.** Verworfen, weil das Modell dann IDs
+erfinden oder verwechseln kann. Mit Namen kann es keine ID liefern.
+
+**Gesprächsverlauf speichern (Chat).** Natürlicher in der Bedienung. Verworfen für jetzt: neue
+Tabelle, Aufbewahrungsfrage, mehr Daten beim Anbieter mit jeder Folgefrage, und die Kosten wachsen mit
+der Länge des Gesprächs.
+
+**Das stärkste Modell als Vorgabe.** Verworfen, weil die Aufgabe es nicht braucht und Haiku rund
+vierzigmal billiger ist.
+
+**In der öffentlichen Demo ganz ausschalten.** Kostenrisiko null. Verworfen, weil wer DevBoard
+ansieht, den Assistenten ausprobieren können soll – und die Grenzen oben das Risiko auf Cent drücken.
+
+**Nur ein Limit pro Organisation.** Verworfen wegen des Demo-Zugangs (Punkt 6).
+
+**Reservieren statt prüfen und buchen.** Hält eine Grenze genau ein. Verworfen, weil der Mehraufwand
+bei Beträgen unter einem Cent nicht trägt. Würde die Grenze zum Budget eines Kunden, wäre Reservieren
+die erste Wahl.
+
+### Konsequenzen
+- **Positiv:** Kein Werkzeug kann speichern, keins kann über das Projekt des Fragenden hinaus lesen.
+  Beides ist strukturell so, nicht durch den Prompt.
+- **Positiv:** Ohne Key läuft alles wie bisher. Der Assistent ist ein Zusatz, keine Abhängigkeit.
+- **Positiv:** Tests laufen ohne Netz, ohne Kosten und deterministisch gegen das Drehbuch des Fakes.
+- **Positiv:** Das Kostenrisiko ist nach oben begrenzt – im Code auf rund 1 $ im Monat, bei Anthropic
+  auf das aufgeladene Guthaben.
+- **Negativ:** Aufgabentitel und Namen dieses Projekts verlassen die EU. Für DevBoard benannt und
+  akzeptiert, für ein Produkt mit EU-Zusage nicht übertragbar.
+- **Negativ:** Eine neue Tabelle, drei Grenzen, eine neue Abhängigkeit (`@anthropic-ai/sdk`), ein
+  externer Dienst, der ausfallen kann, und eine Schleife, deren Laufzeit von einem fremden System
+  abhängt.
+- **Zu beachten:** Kosten, Schritte und Dauer je Frage sind bis zur ersten Messung mit echtem Key
+  **unbekannt**. Die Zahlen stehen danach in `21_LLM_INTEGRATION.md`, nicht hier – eine ADR wird
+  nicht nachträglich umgeschrieben.
