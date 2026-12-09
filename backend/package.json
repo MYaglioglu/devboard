@@ -28,6 +28,7 @@
     "erklaere:kalender": "node --env-file=../.env node_modules/ts-node/dist/bin.js --compilerOptions {\\\"module\\\":\\\"commonjs\\\"} scripts/erklaere-kalender.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.4",
     "@nestjs/core": "^11.0.1",
