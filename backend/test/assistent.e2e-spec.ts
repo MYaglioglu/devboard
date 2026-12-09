@@ -31,6 +31,22 @@ interface SuchTreffer {
   faelligAm: string | null;
   zustaendig: string | null;
 }
+interface VorschlagAntwort {
+  antwort: string;
+  vorschlaege: {
+    title: string;
+    description: string | null;
+    akzeptanzkriterien: string[];
+    status: string;
+    dueDate: string | null;
+    assigneeId: string | null;
+    zustaendig: string | null;
+  }[];
+}
+interface VorschlagErgebnis {
+  ergebnis: string;
+  hinweise: string[];
+}
 interface SuchErgebnis {
   treffer: SuchTreffer[];
   weitereTreffer: boolean;
@@ -90,6 +106,20 @@ describe('Board-Assistent (e2e)', () => {
       calls: [{ id, name: 'aufgabenSuchen', input }],
     },
   });
+  const schlaegtVor = (
+    input: unknown,
+    id = 'vorschlag-1',
+  ): DrehbuchSchritt => ({
+    result: {
+      kind: 'tool_calls',
+      calls: [{ id, name: 'aufgabeVorschlagen', input }],
+    },
+  });
+  /** Was `aufgabeVorschlagen` dem Modell im zweiten Schritt geliefert hat. */
+  const ersterVorschlag = (): VorschlagErgebnis =>
+    JSON.parse(
+      modell.aufrufe[1].werkzeugergebnisse[0].content,
+    ) as VorschlagErgebnis;
   /** Was das Werkzeug dem Modell im zweiten Schritt geliefert haette. */
   const ersteSuche = (): SuchErgebnis =>
     JSON.parse(modell.aufrufe[1].werkzeugergebnisse[0].content) as SuchErgebnis;
@@ -105,6 +135,7 @@ describe('Board-Assistent (e2e)', () => {
   let fremdesProjekt: string;
   let emailMax: string;
   let idLoginAufgabe: string;
+  let nutzerIdMax: string;
 
   const meldeAn = async (kennung: string, name?: string): Promise<string> => {
     await request(app.getHttpServer())
@@ -231,6 +262,12 @@ describe('Board-Assistent (e2e)', () => {
 
     emailMax = email('max');
     const max = await legeMitgliedAn(orgA, 'max', 'Max Muster');
+    nutzerIdMax = (
+      await prisma.membership.findUniqueOrThrow({
+        where: { id: max },
+        select: { userId: true },
+      })
+    ).userId;
     const namenlos = await legeMitgliedAn(orgA, 'namenlos', null);
 
     // 23:30 Uhr Berliner Zeit am 11.12. - in UTC noch derselbe Tag.
@@ -288,10 +325,11 @@ describe('Board-Assistent (e2e)', () => {
 
       expect(antwort.body).toEqual({
         antwort: 'Hallo! Ich beantworte Fragen zu diesem Projekt.',
+        vorschlaege: [],
       });
       expect(modell.aufrufe).toHaveLength(1);
       expect(modell.aufrufe[0]).toMatchObject({
-        werkzeuge: ['aufgabenSuchen'],
+        werkzeuge: ['aufgabenSuchen', 'aufgabeVorschlagen'],
         maxTokens: 2000,
         timeoutMs: 15_000,
       });
@@ -430,17 +468,21 @@ describe('Board-Assistent (e2e)', () => {
       const falsch = await werkzeug.fuehreAus(aufruf, {
         organizationId: orgA,
         projectId: fremdesProjekt,
+        heute: '2026-12-09',
       });
       // Gegenprobe mit passendem Paar: Ohne sie waere der Test auch gruen,
       // wenn das Werkzeug aus einem ganz anderen Grund nie etwas findet.
       const richtig = await werkzeug.fuehreAus(aufruf, {
         organizationId: orgB,
         projectId: fremdesProjekt,
+        heute: '2026-12-09',
       });
 
-      expect((JSON.parse(falsch.content) as SuchErgebnis).treffer).toEqual([]);
       expect(
-        (JSON.parse(richtig.content) as SuchErgebnis).treffer.map(
+        (JSON.parse(falsch.ergebnis.content) as SuchErgebnis).treffer,
+      ).toEqual([]);
+      expect(
+        (JSON.parse(richtig.ergebnis.content) as SuchErgebnis).treffer.map(
           (t) => t.titel,
         ),
       ).toEqual(['Geheim XYZ']);
@@ -481,7 +523,7 @@ describe('Board-Assistent (e2e)', () => {
       expect(modell.aufrufe[1].werkzeugergebnisse[0]).toEqual({
         id: 'x',
         content:
-          'Unbekanntes Werkzeug: aufgabeLoeschen. Verfügbar: aufgabenSuchen.',
+          'Unbekanntes Werkzeug: aufgabeLoeschen. Verfügbar: aufgabenSuchen, aufgabeVorschlagen.',
         isError: true,
       });
     });
@@ -706,6 +748,170 @@ describe('Board-Assistent (e2e)', () => {
     });
   });
 
+  describe('Vorschlaege (Scheibe 4) - schreiben nur mit Bestaetigung', () => {
+    // Die Uhr steht am 15.01. des Suitejahres; "heute" ist also dieser Tag.
+    const tag = (monat: string, t: string) => `${suitejahr}-${monat}-${t}`;
+
+    it('haengt einen Vorschlag an die Antwort, speichert aber nichts', async () => {
+      const aufgabenVorher = await prisma.task.count({
+        where: { organizationId: orgA },
+      });
+      drehbuch(
+        schlaegtVor({
+          titel: 'Login bricht bei Sonderzeichen ab',
+          beschreibung: 'Passwörter mit Umlaut scheitern.',
+          akzeptanzkriterien: ['Umlaute funktionieren', 'Test vorhanden'],
+          faelligAm: tag('01', '22'),
+          zustaendig: 'max',
+        }),
+        antwortet('Ich habe dir eine Aufgabe vorgeschlagen.'),
+      );
+
+      const antwort = await frage(
+        'Leg an: Login bricht ab, bis Freitag, Max',
+      ).expect(200);
+
+      expect((antwort.body as VorschlagAntwort).vorschlaege).toEqual([
+        {
+          title: 'Login bricht bei Sonderzeichen ab',
+          description: 'Passwörter mit Umlaut scheitern.',
+          akzeptanzkriterien: ['Umlaute funktionieren', 'Test vorhanden'],
+          status: 'TODO',
+          dueDate: tag('01', '22'),
+          assigneeId: nutzerIdMax,
+          zustaendig: 'Max Muster',
+        },
+      ]);
+      // Das Modell erfaehrt nur, DASS angezeigt wurde - keine Nutzer-ID.
+      expect(ersterVorschlag()).toEqual({
+        ergebnis:
+          'Dem Nutzer zur Bestätigung angezeigt. Gespeichert ist noch nichts.',
+        hinweise: [],
+      });
+      expect(modell.aufrufe[1].werkzeugergebnisse[0].content).not.toContain(
+        nutzerIdMax,
+      );
+      expect(await prisma.task.count({ where: { organizationId: orgA } })).toBe(
+        aufgabenVorher,
+      );
+    });
+
+    it('laesst sich unveraendert ueber den bestehenden Endpoint anlegen', async () => {
+      // Der Klick auf "Anlegen" - hier ohne Oberflaeche. Beweist, dass die
+      // Felder so heissen und so aussehen, wie POST .../tasks es erwartet.
+      drehbuch(
+        schlaegtVor({
+          titel: 'Vorschlag zum Anlegen',
+          faelligAm: tag('02', '01'),
+          zustaendig: 'Max Muster',
+        }),
+        antwortet('…'),
+      );
+      const antwort = await frage('Leg eine Aufgabe an').expect(200);
+      const [vorschlag] = (antwort.body as VorschlagAntwort).vorschlaege;
+
+      await request(app.getHttpServer())
+        .post(`/organizations/${orgA}/projects/${projekt}/tasks`)
+        .set('Authorization', `Bearer ${tokenA}`)
+        .send({
+          title: vorschlag.title,
+          status: vorschlag.status,
+          ...(vorschlag.dueDate && { dueDate: vorschlag.dueDate }),
+          ...(vorschlag.assigneeId && { assigneeId: vorschlag.assigneeId }),
+        })
+        .expect(201);
+    });
+
+    it.each([
+      ['gestern', '01', '14', null, true],
+      ['heute', '01', '15', '15', false],
+    ])(
+      'laesst eine Faelligkeit in der Vergangenheit weg: %s',
+      async (_fall, monat, t, erwartet, hinweis) => {
+        drehbuch(
+          schlaegtVor({ titel: 'Mit Termin', faelligAm: tag(monat, t) }),
+          antwortet('…'),
+        );
+
+        const antwort = await frage('Leg an mit Termin').expect(200);
+
+        expect((antwort.body as VorschlagAntwort).vorschlaege[0].dueDate).toBe(
+          erwartet && tag('01', erwartet),
+        );
+        expect(ersterVorschlag().hinweise).toHaveLength(hinweis ? 1 : 0);
+      },
+    );
+
+    it('weist bei mehreren passenden Namen niemanden zu und nennt die Namen', async () => {
+      // "a" steckt in "Anna Admin" und in "Max Muster".
+      drehbuch(
+        schlaegtVor({ titel: 'Mehrdeutig', zustaendig: 'a' }),
+        antwortet('…'),
+      );
+
+      const antwort = await frage('Leg an fuer a').expect(200);
+
+      expect((antwort.body as VorschlagAntwort).vorschlaege[0]).toMatchObject({
+        assigneeId: null,
+        zustaendig: null,
+      });
+      expect(ersterVorschlag().hinweise).toEqual([
+        'Mehrere Mitglieder passen zu „a“ (Anna Admin, Max Muster); die Zuständigkeit bleibt offen.',
+      ]);
+    });
+
+    it('findet kein Mitglied einer fremden Organisation', async () => {
+      // "Bert Fremd" ist Mitglied von Organisation B, nicht von A. Der
+      // Mandantenfilter in der Namenssuche ist der einzige Grund, warum er
+      // hier nicht zugewiesen wird - die Mutationsprobe bewacht ihn.
+      drehbuch(
+        schlaegtVor({ titel: 'Fuer Bert', zustaendig: 'Bert' }),
+        antwortet('…'),
+      );
+
+      const antwort = await frage('Leg an fuer Bert').expect(200);
+
+      expect(
+        (antwort.body as VorschlagAntwort).vorschlaege[0].assigneeId,
+      ).toBeNull();
+      expect(ersterVorschlag().hinweise).toEqual([
+        'Kein Mitglied heißt „Bert“; die Zuständigkeit bleibt offen.',
+      ]);
+    });
+
+    it('zeigt hoechstens drei Vorschlaege je Frage und sagt dem Modell, was fehlt', async () => {
+      drehbuch(
+        {
+          result: {
+            kind: 'tool_calls',
+            calls: [1, 2, 3, 4].map((n) => ({
+              id: `v${n}`,
+              name: 'aufgabeVorschlagen',
+              input: { titel: `Vorschlag ${n}` },
+            })),
+          },
+        },
+        antwortet('…'),
+      );
+
+      const antwort = await frage('Leg vier Aufgaben an').expect(200);
+
+      expect(
+        (antwort.body as VorschlagAntwort).vorschlaege.map((v) => v.title),
+      ).toEqual(['Vorschlag 1', 'Vorschlag 2', 'Vorschlag 3']);
+      const ergebnisse = modell.aufrufe[1].werkzeugergebnisse;
+      expect(ergebnisse.map((e) => e.isError ?? false)).toEqual([
+        false,
+        false,
+        false,
+        true,
+      ]);
+      expect(ergebnisse[3].content).toBe(
+        'Höchstens 3 Vorschläge je Frage; dieser wurde nicht angezeigt.',
+      );
+    });
+  });
+
   describe('was der Assistent NICHT tut', () => {
     it('speichert nichts in tasks - auch nicht, wenn ein Titel es verlangt', async () => {
       const aufgabenVorher = await prisma.task.count({
@@ -740,7 +946,7 @@ describe('Board-Assistent (e2e)', () => {
       log.mockRestore();
       const zeile = zeilen.find((z) => z.startsWith('Frage beantwortet'));
       expect(zeile).toMatch(
-        /^Frage beantwortet: ergebnis=OK schritte=2 tokens=200\/40 dauerMs=\d+ werkzeuge=\[aufgabenSuchen\]$/,
+        /^Frage beantwortet: ergebnis=OK schritte=2 tokens=200\/40 dauerMs=\d+ werkzeuge=\[aufgabenSuchen\] vorschlaege=0$/,
       );
       expect(zeilen.join('\n')).not.toContain('Zebra');
       expect(zeilen.join('\n')).not.toContain('Login XYZ');

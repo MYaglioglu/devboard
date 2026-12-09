@@ -1,16 +1,21 @@
 import { z } from 'zod';
 
 import { nutzerNachricht, SYSTEM_PROMPT } from './board-assistant.prompt';
-import { definiereWerkzeug, type WerkzeugKontext } from './werkzeug';
+import {
+  definiereWerkzeug,
+  type WerkzeugAusgabe,
+  type WerkzeugKontext,
+} from './werkzeug';
 
 const kontext: WerkzeugKontext = {
   organizationId: 'org-vom-server',
   projectId: 'projekt-vom-server',
+  heute: '2026-12-09',
 };
 
 describe('definiereWerkzeug', () => {
   const ausfuehren = jest.fn<
-    Promise<string>,
+    Promise<WerkzeugAusgabe>,
     [{ anzahl: number }, WerkzeugKontext]
   >();
   const werkzeug = definiereWerkzeug({
@@ -22,7 +27,7 @@ describe('definiereWerkzeug', () => {
 
   beforeEach(() => {
     ausfuehren.mockReset();
-    ausfuehren.mockResolvedValue('ok');
+    ausfuehren.mockResolvedValue({ inhalt: 'ok' });
   });
 
   it('fuehrt mit gepruefter Eingabe und dem Kontext des Servers aus', async () => {
@@ -31,14 +36,14 @@ describe('definiereWerkzeug', () => {
       kontext,
     );
 
-    expect(ergebnis).toEqual({ id: 'a1', content: 'ok' });
+    expect(ergebnis).toEqual({ ergebnis: { id: 'a1', content: 'ok' } });
     expect(ausfuehren).toHaveBeenCalledWith({ anzahl: 3 }, kontext);
   });
 
   it('gibt eine ungueltige Eingabe als Fehler ans Modell zurueck, statt auszufuehren', async () => {
     // `max(5)` kennt der strikte Modus nicht (Scheibe 1) - also muss Zod es
     // pruefen. Genau dieser Fall kommt im Betrieb wirklich vor.
-    const ergebnis = await werkzeug.fuehreAus(
+    const { ergebnis } = await werkzeug.fuehreAus(
       { id: 'a2', name: 'zaehlen', input: { anzahl: 9 } },
       kontext,
     );
@@ -53,6 +58,30 @@ describe('definiereWerkzeug', () => {
     expect(werkzeug.definition.name).toBe('zaehlen');
     expect(werkzeug.definition.description).toBe('Testwerkzeug');
     expect(werkzeug.definition.inputSchema).toBeInstanceOf(z.ZodType);
+  });
+
+  it('reicht einen Vorschlag am Modell vorbei weiter', async () => {
+    const vorschlag = {
+      title: 'Titel',
+      description: null,
+      akzeptanzkriterien: [],
+      status: 'TODO' as const,
+      dueDate: null,
+      assigneeId: 'nutzer-1',
+      zustaendig: 'Max',
+    };
+    ausfuehren.mockResolvedValue({ inhalt: 'angezeigt', vorschlag });
+
+    const ergebnis = await werkzeug.fuehreAus(
+      { id: 'a3', name: 'zaehlen', input: { anzahl: 1 } },
+      kontext,
+    );
+
+    // Ans Modell geht nur der Inhalt - die Nutzer-ID steht nicht darin.
+    expect(ergebnis).toEqual({
+      ergebnis: { id: 'a3', content: 'angezeigt' },
+      vorschlag,
+    });
   });
 });
 
