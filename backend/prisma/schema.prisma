@@ -54,6 +54,7 @@ model User {
 
   refreshTokens         RefreshToken[]
   memberships           Membership[]
+  aiUsages              AiUsage[]
   /// Einladungen, die dieser Nutzer AUSGESPROCHEN hat - nicht die an ihn
   /// gerichteten. Letztere haengen an einer E-Mail-Adresse, nicht an einem
   /// Konto, weil es das Konto beim Einladen noch nicht geben muss.
@@ -119,6 +120,7 @@ model Organization {
   invitations Invitation[]
   projects    Project[]
   activities  Activity[]
+  aiUsages    AiUsage[]
 
   @@map("organizations")
 }
@@ -1021,4 +1023,97 @@ model WebhookDelivery {
   /// gehoert im zusammengesetzten Index nach hinten.
   @@index([status, receivedAt])
   @@map("webhook_deliveries")
+}
+
+/// Eine Zeile je Frage an den Board-Assistenten (ADR-022, Scheibe 2).
+///
+/// Gezaehlt wird JE FRAGE, nicht je Modellaufruf: Die Grenzen sind in Fragen
+/// (Demo, global) und in Tokens je Monat (Organisation) formuliert, und eine
+/// Frage kann bis zu `AI_MAX_STEPS` Aufrufe brauchen. Die Summen ueber alle
+/// Schritte stehen in der Zeile - so bleibt jede Pruefung ein einziges
+/// `count` oder `sum`, ohne Gruppierung.
+///
+/// Es wird nichts vom Inhalt gespeichert, weder Frage noch Antwort. Fuer das
+/// Metering reichen Zahlen; alles darueber hinaus waere ein Datenbestand, den
+/// man schuetzen und irgendwann loeschen muesste.
+model AiUsage {
+  id String @id @default(uuid()) @db.Uuid
+
+  /// ==========================================================================
+  /// WARUM SetNull UND NICHT Cascade - ANDERS ALS UEBERALL SONST
+  /// ==========================================================================
+  /// Jede andere Tabelle verschwindet mit ihrer Organisation. Hier waere das
+  /// ein Loch in der globalen Grenze: Der Demo-Zugang loescht abgelaufene
+  /// Demo-Organisationen (ADR-020). Mit Cascade verschwaenden ihre Buchungen,
+  /// der Monatszaehler saenke wieder - und ein Bot bekaeme genau die Fragen
+  /// zurueck, gegen die die globale Grenze da ist.
+  ///
+  /// Mit SetNull bleibt die Zeile stehen und zaehlt global weiter. Fuer die
+  /// Grenze JE Organisation spielt sie dann keine Rolle mehr - die
+  /// Organisation gibt es nicht mehr.
+  ///
+  /// Kein Datenschutzproblem: Die Zeile enthaelt nach dem Loeschen nur noch
+  /// Zahlen, ein Modell und einen Zeitpunkt.
+  organizationId String?       @db.Uuid
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  /// Wer gefragt hat. SetNull aus demselben Grund: Auch Demo-KONTEN werden
+  /// geloescht, und die Buchung muss bleiben.
+  userId String? @db.Uuid
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  feature AiFeature
+  /// Das tatsaechlich benutzte Modell, als Text: Es aendert sich ueber
+  /// `AI_MODEL`, ohne dass dafuer eine Migration noetig sein soll.
+  model   String
+
+  /// Summen ueber alle Schritte der Frage, Cache-Tokens in der Eingabe
+  /// enthalten - so, wie der Anbieter sie abrechnet.
+  inputTokens  Int
+  outputTokens Int
+  steps        Int
+  outcome      AiUsageOutcome
+
+  createdAt DateTime @default(now())
+
+  /// Fuer beide Pruefungen je Organisation: Demo ("alle Fragen dieser
+  /// Organisation") und Token-Grenze ("diese Organisation in diesem Monat").
+  /// Gleichheit auf der ersten Spalte, Bereich auf der zweiten.
+  ///
+  /// BEWUSST KEIN eigener Index auf `createdAt` fuer die globale Zaehlung:
+  /// Die globale Grenze selbst begrenzt die Tabelle auf rund 100 Zeilen im
+  /// Monat. Ein Index lohnt sich erst, wenn eine Tabelle so gross ist, dass
+  /// das Durchlesen teurer ist als der Umweg ueber den Index - und den Preis
+  /// zahlte jede Buchung. Faellt die globale Grenze einmal weg, ist diese
+  /// Entscheidung neu zu treffen (08_DATABASE.md).
+  @@index([organizationId, createdAt])
+  @@map("ai_usage")
+}
+
+/// Wofuer das Modell benutzt wurde. Heute nur der Board-Assistent; als
+/// Aufzaehlung, damit eine zweite Funktion nicht mit einem Tippfehler im
+/// Namen eine eigene, ungezaehlte Kategorie aufmacht.
+enum AiFeature {
+  BOARD_ASSISTANT
+
+  @@map("ai_feature")
+}
+
+/// Wie eine Frage geendet hat. Gebucht wird in JEDEM Fall - auch ein
+/// Abbruch hat Tokens gekostet.
+enum AiUsageOutcome {
+  /// Antwort geliefert.
+  OK
+  /// Vom Modell abgeschnitten (`max_tokens` oder unbekannter Abbruchgrund).
+  INCOMPLETE
+  /// Vom Modell abgelehnt.
+  REFUSED
+  /// `AI_MAX_STEPS` erreicht, ohne fertig zu werden.
+  STEP_LIMIT
+  /// Gesamtfrist `AI_DEADLINE_MS` abgelaufen.
+  TIMEOUT
+  /// Fehler beim Anbieter oder im eigenen Code.
+  ERROR
+
+  @@map("ai_usage_outcome")
 }
