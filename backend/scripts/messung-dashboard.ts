@@ -195,6 +195,12 @@ const main = async () => {
 
     await prisma.task.createMany({
       data: Array.from({ length: AUFGABEN_JE_PROJEKT }, (_, t) => ({
+        // Seit ADR-021 traegt jede Aufgabe den Mandanten selbst, abgesichert
+        // durch einen zusammengesetzten Fremdschluessel mit dem Projekt. Das
+        // Skript lief seitdem nicht mehr - es wird nur von Hand gestartet und
+        // von der CI nicht kompiliert. Genau das soll die Typpruefung jetzt
+        // verhindern.
+        organizationId: organisation.id,
         projectId: projekt.id,
         title: `Aufgabe ${p}-${t}`,
         position: (t + 1) * 1000,
