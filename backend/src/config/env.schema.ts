@@ -97,6 +97,62 @@ export const envSchema = z.object({
       'postgresql://',
       'DATABASE_URL muss mit postgresql:// beginnen',
     ),
+
+  // ==========================================================================
+  // BOARD-ASSISTENT (ADR-022)
+  // ==========================================================================
+  // OPTIONAL, anders als JWT_SECRET: Fehlt der Key, startet die Anwendung
+  // trotzdem - nur der Assistent ist aus (DisabledLlmClient). Ein fehlendes
+  // Signiergeheimnis macht die Anwendung unsicher, ein fehlender LLM-Key macht
+  // nur ein Feature unsichtbar. Deshalb darf hier der eine fehlen, der andere
+  // nicht.
+  //
+  // Ein leerer Wert (`ANTHROPIC_API_KEY=` in der .env) gilt als "nicht
+  // gesetzt". Sonst ginge ein leerer String als Key an den Anbieter und
+  // scheiterte erst beim ersten Aufruf mit 401.
+  //
+  // Den Key setzt nur der Betreiber, als Secret auf dem Server. Er kommt nie
+  // ins Repository und nie ins Frontend (keine NEXT_PUBLIC_-Variable).
+  ANTHROPIC_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((wert) => (wert ? wert : undefined)),
+
+  // Das kleinste Modell, das die Aufgabe kann (ADR-022, Entscheidung 7).
+  // Konfigurierbar, damit ein Wechsel ein Messversuch ist, kein Umbau.
+  AI_MODEL: z.string().min(1).default('claude-haiku-5-5'),
+
+  // Die drei Grenzen aus ADR-022, Entscheidung 6. Werte als Zahl Fragen bzw.
+  // Tokens. Wirksam werden sie in Scheibe 2.
+  //
+  // Tokens je Organisation und Monat - fuer Organisationen ohne Demo-Kennzeichen.
+  AI_MONTHLY_TOKEN_LIMIT_PER_ORG: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(50_000),
+  // Fragen je Demo-Organisation, insgesamt. Danach steht der Demo-Hinweis da.
+  AI_DEMO_QUESTION_LIMIT: z.coerce.number().int().positive().default(3),
+  // Fragen pro Monat ueber ALLE Organisationen. Noetig, weil der Demo-Zugang
+  // je Besucher eine neue Organisation anlegt (ADR-020): Eine Grenze pro
+  // Mandant schuetzt die Mandanten voreinander, nicht DICH vor allen zusammen.
+  AI_MONTHLY_QUESTION_LIMIT_GLOBAL: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(100),
+
+  // Die Bremsen der Agent-Schleife (ADR-022, Entscheidung 4).
+  //
+  // Modellaufrufe je Frage. Jeder Schritt schickt den ganzen Verlauf mit und
+  // ist deshalb teurer als der vorige.
+  AI_MAX_STEPS: z.coerce.number().int().positive().default(5),
+  // Timeout EINES Aufrufs, in Millisekunden (so misst das TypeScript-SDK).
+  AI_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
+  // Frist fuer die GANZE Frage. Ohne sie waeren 5 Schritte x 15 s x 2 Versuche
+  // des SDK zweieinhalb Minuten.
+  AI_DEADLINE_MS: z.coerce.number().int().positive().default(45_000),
 });
 
 /** Typ der validierten Konfiguration - aus dem Schema abgeleitet, nicht doppelt gepflegt. */

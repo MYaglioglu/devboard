@@ -140,4 +140,68 @@ describe('validateEnv', () => {
   it('nennt in der Fehlermeldung die betroffene Variable', () => {
     expect(() => validateEnv({ ...gueltig, PORT: 'abc' })).toThrow(/PORT/);
   });
+
+  describe('Board-Assistent', () => {
+    it('startet ohne ANTHROPIC_API_KEY - der Assistent ist dann nur aus', () => {
+      // Anders als JWT_SECRET: Ein fehlender LLM-Key macht kein Loch in die
+      // Sicherheit, sondern blendet ein Feature aus.
+      expect(validateEnv(gueltig).ANTHROPIC_API_KEY).toBeUndefined();
+    });
+
+    it.each(['', '   '])(
+      'behandelt einen leeren Key (%j) wie einen fehlenden',
+      (leer) => {
+        expect(
+          validateEnv({ ...gueltig, ANTHROPIC_API_KEY: leer })
+            .ANTHROPIC_API_KEY,
+        ).toBeUndefined();
+      },
+    );
+
+    it('uebernimmt einen gesetzten Key ohne Leerzeichen am Rand', () => {
+      expect(
+        validateEnv({ ...gueltig, ANTHROPIC_API_KEY: ' sk-ant-test ' })
+          .ANTHROPIC_API_KEY,
+      ).toBe('sk-ant-test');
+    });
+
+    it('setzt die Vorgaben aus ADR-022', () => {
+      const env = validateEnv(gueltig);
+
+      expect(env).toMatchObject({
+        AI_MODEL: 'claude-haiku-5-5',
+        AI_MONTHLY_TOKEN_LIMIT_PER_ORG: 50_000,
+        AI_DEMO_QUESTION_LIMIT: 3,
+        AI_MONTHLY_QUESTION_LIMIT_GLOBAL: 100,
+        AI_MAX_STEPS: 5,
+        AI_TIMEOUT_MS: 15_000,
+        AI_DEADLINE_MS: 45_000,
+      });
+    });
+
+    it('wandelt Grenzen aus der Umgebung in Zahlen um', () => {
+      const env = validateEnv({ ...gueltig, AI_DEMO_QUESTION_LIMIT: '5' });
+
+      expect(env.AI_DEMO_QUESTION_LIMIT).toBe(5);
+    });
+
+    it.each([
+      'AI_DEMO_QUESTION_LIMIT',
+      'AI_MONTHLY_QUESTION_LIMIT_GLOBAL',
+      'AI_MAX_STEPS',
+      'AI_TIMEOUT_MS',
+    ])('lehnt 0 als %s ab', (variable) => {
+      // 0 waere hier keine Grenze, sondern ein kaputter Assistent, der jede
+      // Frage sofort abweist. Abschalten geht ueber den fehlenden Key.
+      expect(() => validateEnv({ ...gueltig, [variable]: '0' })).toThrow(
+        new RegExp(variable),
+      );
+    });
+
+    it('lehnt eine Kommazahl als Schrittgrenze ab', () => {
+      expect(() => validateEnv({ ...gueltig, AI_MAX_STEPS: '2.5' })).toThrow(
+        /AI_MAX_STEPS/,
+      );
+    });
+  });
 });
