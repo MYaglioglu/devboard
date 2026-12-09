@@ -761,6 +761,69 @@ Zwei Anmerkungen dazu:
 
 ---
 
+### `ai_usage`
+
+Eine Zeile **je Frage** an den Board-Assistenten (ADR-022, Scheibe 2). Gespeichert werden nur Zahlen –
+weder Frage noch Antwort.
+
+| Spalte | Typ | Anmerkung |
+|---|---|---|
+| `id` | `uuid` | |
+| `organizationId` | `uuid NULL` | → `organizations`, **`ON DELETE SET NULL`** |
+| `userId` | `uuid NULL` | → `users`, **`ON DELETE SET NULL`** |
+| `feature` | `ai_feature` | heute nur `BOARD_ASSISTANT` |
+| `model` | `text NOT NULL` | das tatsächlich benutzte Modell, aus `AI_MODEL` |
+| `inputTokens` | `integer NOT NULL` | Summe über alle Schritte, Cache-Tokens eingeschlossen |
+| `outputTokens` | `integer NOT NULL` | Summe über alle Schritte |
+| `steps` | `integer NOT NULL` | Zahl der Modellaufrufe |
+| `outcome` | `ai_usage_outcome` | `OK` / `INCOMPLETE` / `REFUSED` / `STEP_LIMIT` / `TIMEOUT` / `ERROR` |
+| `createdAt` | `timestamp(3)` | vom Service gesetzt, nicht von der Datenbank – siehe unten |
+
+**Constraints und Indizes**
+
+| | Zweck |
+|---|---|
+| `INDEX (organizationId, createdAt)` | Demo-Grenze („alle Fragen dieser Organisation") und Token-Grenze („diese Organisation in diesem Monat") |
+| `CHECK (inputTokens >= 0 AND outputTokens >= 0 AND steps >= 0)` | von Hand in der Migration ergänzt |
+
+#### Warum `SET NULL` und nicht `CASCADE` – anders als überall sonst
+
+Jede andere Tabelle verschwindet mit ihrer Organisation. Hier wäre das ein Loch in der globalen
+Grenze: Der Demo-Zugang löscht abgelaufene Demo-Organisationen (ADR-020). Mit `CASCADE` verschwänden
+ihre Buchungen, der Monatszähler sänke wieder – und ein Bot, der sich für jeden Versuch eine neue Demo
+holt, bekäme genau die Fragen zurück, gegen die die globale Grenze da ist.
+
+Mit `SET NULL` bleibt die Zeile stehen und zählt global weiter. Für die Grenze **je** Organisation
+spielt sie keine Rolle mehr, weil es die Organisation nicht mehr gibt. Datenschutzrechtlich bleibt
+nichts Persönliches zurück: Nach dem Löschen stehen nur noch Zahlen, ein Modellname und ein
+Zeitpunkt in der Zeile.
+
+Der Plan sah ursprünglich `CASCADE` vor; die Lücke fiel beim Bau auf, nicht beim Planen.
+
+#### Warum kein Index auf `createdAt` für die globale Zählung
+
+Die globale Grenze zählt alle Zeilen eines Monats. Ein eigener Index darauf lohnt sich erst, wenn die
+Tabelle so groß ist, dass das Durchlesen teurer wird als der Umweg über den Index – und jeden Index
+bezahlt jede Buchung mit. Diese Tabelle begrenzt sich selbst: Die globale Grenze lässt rund 100
+Zeilen im Monat zu. **Fällt die globale Grenze einmal weg, ist diese Entscheidung neu zu treffen.**
+Eine Messung dazu gibt es nicht; bei dieser Größe wäre sie keine Aussage.
+
+#### Warum die CHECK-Bedingung, obwohl der Code keine negativen Zahlen erzeugt
+
+Eine negative Buchung würde eine Monatssumme still **verkleinern** und damit eine Grenze aushebeln.
+Was die Datenbank ausschließen kann, soll nicht an der Sorgfalt des Codes hängen – dieselbe Haltung
+wie beim zusammengesetzten Fremdschlüssel aus ADR-021. Prisma kennt keine CHECK-Bedingungen und
+lässt sie stehen; `prisma migrate diff` meldet nach der Migration keine Abweichung.
+
+#### Warum `createdAt` vom Service kommt
+
+Prüfung und Buchung müssen auf **derselben** Uhr laufen. Der Service bekommt `jetzt` als Parameter
+(wie `DemoService.raeumeAbgelaufeneAuf`), und die Tests stellen damit einen Monat her, statt vom
+Kalendertag des Testlaufs abzuhängen. Die Monatsgrenze ist UTC – eine Abrechnungsgrenze, keine
+Anzeige.
+
+---
+
 ## Arbeiten mit Migrationen
 
 ```bash
@@ -800,6 +863,7 @@ Umgebungen auseinander – dieselbe Logik wie bei Git-Commits nach dem Push.
 | ~~`Activity`~~ | 4 | Aktivitäts-Feed – **umgesetzt** (hieß in der Planung `ActivityEvent`; das `Event` ist entfallen, weil die Tabelle ein Protokoll ist und kein Event Sourcing – ADR-011) |
 | ~~`RepositoryConnection`~~ | 5 | Projekt ↔ GitHub-Repository, verschlüsseltes Webhook-Geheimnis – **umgesetzt** (ADR-013, ADR-014) |
 | ~~`WebhookDelivery`~~ | 5 | Empfangene Zustellungen, roh – **umgesetzt** (ADR-015) |
+| ~~`AiUsage`~~ | 8 | Verbrauch des Board-Assistenten je Frage – **umgesetzt** (ADR-022) |
 
 Zu jedem Modell wird hier festgehalten: Felder, Constraints, Indizes – und **warum** ein Index
 gesetzt wurde.

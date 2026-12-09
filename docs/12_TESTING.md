@@ -186,6 +186,24 @@ werden soll aber nicht der heutige Service, sondern das, was übrig bleibt, wenn
 falsch macht. Dazu gehört die Gegenprobe mit passendem Mandanten: Ohne sie wäre der Test auch dann
 grün, wenn `task.create` aus einem ganz anderen Grund scheitert.
 
+Board-Assistent, Verbrauch (09.12.2026):
+
+| Entfernt | Vorhergesagt | Rot geworden |
+|---|---|---|
+| Die globale Prüfung in `AiUsageService.pruefeGrenzen` | 3 E2E: Bot-Fall, gelöschte Organisationen, Reihenfolge | **genau diese 3** |
+| `organizationId` in der Token-Summe (Mandantenfilter) | 1 E2E: fremde Organisation | **genau dieser** |
+| Fremdschlüssel in der Datenbank auf `ON DELETE CASCADE` umgestellt | 1 E2E: gelöschte Organisationen | **genau dieser** |
+
+Die dritte Probe ändert nicht den Code, sondern die **Datenbank**: Der Fremdschlüssel wurde von Hand
+per `ALTER TABLE` ersetzt, die Suite lief, danach wurde er zurückgesetzt und mit `prisma migrate diff`
+geprüft, dass keine Abweichung bleibt. Anders lässt sich eine Regel, die nur im Schema steht, nicht
+auf ihren Test prüfen.
+
+Die Suite (`test/ai-verbrauch.e2e-spec.ts`) teilt sich die Datenbank mit allen anderen, zählt aber
+global. Deshalb bucht jeder Lauf in ein zufälliges Jahr zwischen 3000 und 9000 und jeder Test in
+einen eigenen Monat; `jetzt` wird ausdrücklich übergeben. Was die globale Zählung sieht, hat genau
+dieser Test angelegt – die Isolation ist **hergestellt**, nicht erhofft.
+
 ### Die Probe, die den Test überführt hat – nicht den Code
 
 Der Idempotenz-Test schickte in seiner ersten Fassung **fünf** Anfragen ohne `await` dazwischen. Er
