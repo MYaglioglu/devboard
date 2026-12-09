@@ -7,6 +7,28 @@ import { PasswordService } from './password.service';
 import { RefreshTokenService } from './refresh-token.service';
 import { TokenService } from './token.service';
 
+/**
+ * Liefert den Fehler eines Promise - und laesst den Test scheitern, wenn es
+ * keinen gibt.
+ *
+ * WARUM nicht einfach `.catch((e: Error) => e)`: Dann ist das Ergebnis
+ * "Fehler ODER Erfolgswert". Laeuft der Aufruf versehentlich durch, ist
+ * `.message` auf beiden Seiten `undefined` - und
+ * `expect(undefined).toBe(undefined)` ist gruen. Der Test bewacht dann
+ * nichts mehr. Der Typfehler, den `tsc` dazu meldete, war also ein echter
+ * Hinweis, kein Formalismus.
+ *
+ * Alternative waere `await expect(p).rejects.toThrow(...)`. Das passt aber
+ * nicht, wenn zwei Fehler MITEINANDER verglichen werden sollen.
+ */
+const fehlerVon = (versprechen: Promise<unknown>): Promise<Error> =>
+  versprechen.then(
+    () => {
+      throw new Error('Erwartet war ein Fehler, der Aufruf lief aber durch.');
+    },
+    (e: Error) => e,
+  );
+
 describe('AuthService', () => {
   let service: AuthService;
 
@@ -236,15 +258,11 @@ describe('AuthService', () => {
     it('meldet bei unbekannter Adresse und falschem Passwort DASSELBE', async () => {
       findUnique.mockResolvedValue(null);
       verify.mockResolvedValue(false);
-      const unbekannteAdresse = await service
-        .login(zugangsdaten)
-        .catch((e: Error) => e);
+      const unbekannteAdresse = await fehlerVon(service.login(zugangsdaten));
 
       findUnique.mockResolvedValue(gefunden);
       verify.mockResolvedValue(false);
-      const falschesPasswort = await service
-        .login(zugangsdaten)
-        .catch((e: Error) => e);
+      const falschesPasswort = await fehlerVon(service.login(zugangsdaten));
 
       // Unterschiedliche Meldungen waeren ein Geschenk an Angreifer: Wer eine
       // Liste geleakter Adressen hat, koennte damit herausfinden, welche davon

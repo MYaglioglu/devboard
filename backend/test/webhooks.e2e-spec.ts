@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { App } from 'supertest/types';
 
+import type { Prisma } from './../src/generated/prisma/client';
 import { AppModule } from './../src/app.module';
 import { PrismaService } from './../src/prisma/prisma.service';
 import { erzeugeSignatur } from './../src/webhooks/signatur';
@@ -615,7 +616,10 @@ describe('Webhooks (e2e)', () => {
     const legeZustellungAn = async (
       verbindung: VerbindungAntwort,
       ereignis: string,
-      inhalt: Record<string, unknown>,
+      // `InputJsonObject` statt `Record<string, unknown>`: Prisma nimmt in
+      // eine JSON-Spalte nur, was sich auch wirklich als JSON speichern
+      // laesst. `unknown` erlaubte etwa ein `Date` oder eine Funktion.
+      inhalt: Prisma.InputJsonObject,
     ) => {
       await prisma.webhookDelivery.create({
         data: {
