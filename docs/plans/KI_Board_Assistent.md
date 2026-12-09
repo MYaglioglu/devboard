@@ -142,6 +142,12 @@ Die zwei Regeln, auf die sich alles zurückführen lässt:
     - SDK-Fehler gezielt übersetzen (spezifisch zuerst, nie per Fehlertext):
       `AuthenticationError` → 503 (loggen), `RateLimitError` → 429, `APIConnectionError`/Timeout → 504,
       sonstige `APIError` → 502.
+      **Beim Bau geändert (09.12.2026):** Ein Engpass beim Anbieter wird 503, nicht 429 – 429 ist dem
+      Kontingent des Nutzers vorbehalten und löst im Frontend den Demo-Hinweis aus. Keine Verbindung
+      wird 502, nur eine Zeitüberschreitung 504. Neu: Guthaben leer (402) oder Ausgabenlimit erreicht
+      (429 mit `enforced_spend_limit_reached`) → eigene Art `budget_erschoepft`, nach außen 503.
+      Und der strikte Modus versteht nicht jede Zod-Angabe (`pattern`, `minLength`, …) – sie werden vor
+      dem Senden entfernt, Zod prüft sie danach.
     - `usage.input_tokens` / `usage.output_tokens` zurückgeben.
   - `fake-llm.client.ts`: spielt ein Drehbuch ab („Schritt 1: rufe `aufgabenSuchen` mit …,
     Schritt 2: antworte …"), zählt Aufrufe, merkt sich die Werkzeugergebnisse, die es bekommen hat.
@@ -275,7 +281,7 @@ Die zwei Regeln, auf die sich alles zurückführen lässt:
 
 ## Definition of Done
 
-- [ ] ADR-022 geschrieben, Plan abgenommen
+- [x] ADR-022 geschrieben, Plan abgenommen (09.12.2026)
 - [ ] Ohne API-Key startet alles, Eingabefeld unsichtbar
 - [ ] Kein Werkzeug schreibt; Vorschläge werden nur per Klick gespeichert
 - [ ] Organisation und Projekt kommen in jedem Werkzeug vom Server; Mandantentest und Mutationsprobe grün
@@ -286,3 +292,26 @@ Die zwei Regeln, auf die sich alles zurückführen lässt:
 - [ ] EU-Frage im ADR offen benannt, EU-Routing als nicht gebaut markiert
 - [ ] Alle Tests grün, keine echten API-Aufrufe in CI
 - [ ] Doku aktualisiert, nur Gebautes und Gemessenes, Key nur als Secret
+
+---
+
+## Offene Lernfragen
+
+Fragen zu bereits gebautem Code, die Murat noch in eigenen Worten beantwortet. Erst nach der
+Bewertung wandern sie mit ausformulierter Antwort nach `docs/07_INTERVIEW_NOTES.md` und werden hier
+gestrichen. Die Antworten stehen absichtlich **nicht** hier – nachlesen darf man im Code.
+
+### Scheibe 1 – LLM-Client (gebaut am 09.12.2026)
+
+1. Warum liegt der Gesprächsverlauf im Anthropic-Client und nicht im Service, der die Schleife
+   fährt?
+   *Nachlesen:* `backend/src/ai/llm-client.ts` (`LlmConversation`),
+   `backend/src/ai/anthropic-llm.client.ts` (`AnthropicConversation`).
+2. *(Verworfene Alternative)* Das SDK hat `betaZodTool`, das Zod-Schemas selbst umwandelt. Warum
+   gibt es stattdessen eine eigene Funktion?
+   *Nachlesen:* `backend/src/ai/anthropic-werkzeug-schema.ts`, Kapitel 21 (L3, L4).
+3. *(Brücke zum Produkt)* Ein Kunde bekommt plötzlich 429-Fehler. Woran erkennt der Code, ob das
+   eigene Kontingent aufgebraucht ist oder der Anbieter bremst – und warum ist der Unterschied
+   wichtig?
+   *Nachlesen:* `backend/src/ai/llm-fehler.ts`, `uebersetze()` in
+   `backend/src/ai/anthropic-llm.client.ts`, Abschnitt „Beim Bau geändert“ unter Scheibe 1.
