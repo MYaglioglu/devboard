@@ -293,6 +293,107 @@ Die zwei Regeln, auf die sich alles zurückführen lässt:
 
 ---
 
+## Checkliste: den Assistenten einschalten – Handarbeit für Murat
+
+> **Das kann und darf Claude nicht übernehmen.** Der API-Key ist ein Geheimnis, das nur auf dem Server
+> und in deinem Passwortmanager existiert – nie im Chat, nie im Repository, nie in einem Screenshot.
+> Claude erinnert an diese Liste, sobald Scheibe 3 und 4 auf `main` sind und die Messung (Scheibe 5)
+> ansteht. **Vorher nichts davon tun:** Ohne Endpoint und Oberfläche bewirkt der Key nichts, und ein
+> Key, der herumliegt, ohne gebraucht zu werden, ist nur ein Risiko.
+
+**Bis dahin ist nichts zu tun.** Alle `AI_*`-Variablen haben Vorgabewerte, `ANTHROPIC_API_KEY` ist
+optional. Ohne Key startet das Backend normal, und der Assistent bleibt aus (503, Eingabefeld
+unsichtbar). Die Tabelle `ai_usage` legt die Deploy-Pipeline selbst an (`prisma migrate deploy`).
+
+### Schritt 1 – Bei Anthropic die Notbremse einrichten (vor dem Key!)
+
+In der Anthropic Console (console.anthropic.com), **in dieser Reihenfolge**:
+
+1. **Billing:** Nur einen kleinen Betrag als Guthaben aufladen. Das Guthaben ist die Obergrenze
+   dessen, was überhaupt verloren gehen kann.
+2. **Automatisches Aufladen (Auto-reload): AUS.** Sonst ist das Guthaben keine Grenze mehr.
+3. **Limits:** Ein **monatliches Ausgabenlimit** setzen. Es gilt für die Organisation beziehungsweise
+   den Workspace, **nicht** für einen einzelnen Key. Wenn möglich: einen eigenen Workspace
+   `devboard` anlegen und das Limit dort setzen – dann trifft es nur DevBoard.
+4. Erst jetzt: **API Keys → Create Key**, Name `devboard-produktion`, im Workspace `devboard`.
+   Der Key wird **nur einmal** angezeigt – sofort in den Passwortmanager.
+
+Warum diese Reihenfolge: Ein Key ohne Limit ist ein offenes Konto. Erreicht DevBoard das Limit,
+meldet Anthropic `429` mit dem Code `enforced_spend_limit_reached`; das Backend übersetzt das in
+`budget_erschoepft` (Fehler im Log, nach außen 503). Die Notbremse ist also schon eingebaut – sie
+greift aber nur, wenn sie in der Console gesetzt ist.
+
+### Schritt 2 – Den Key auf den Server bringen
+
+```
+ssh devboard
+cd devboard
+nano .env.produktion
+```
+
+Ganz unten steht schon der Block für den Assistenten (aus `.env.produktion.example`). Dort eintragen:
+
+```
+ANTHROPIC_API_KEY=sk-ant-...      # der Key aus dem Passwortmanager, ohne Anführungszeichen
+```
+
+Speichern mit `Strg+O`, Enter, verlassen mit `Strg+X`. Einfügen mit **Rechtsklick** oder
+`Strg+Umschalt+V`.
+
+**Die anderen Variablen nicht eintragen**, solange es keinen Grund gibt – die Vorgabewerte sind die
+Entscheidungen aus ADR-022 (Modell `claude-haiku-5-5`, 3 Demo-Fragen, 100 Fragen im Monat global,
+50.000 Tokens je Organisation und Monat, 5 Schritte, 15 s je Aufruf, 45 s je Frage). Wer einen Wert
+einträgt, ohne ihn zu brauchen, hat eine zweite Wahrheit, die beim nächsten Ändern vergessen wird.
+
+Gegenprobe, **ohne den Key auszugeben**:
+
+```
+stat -c '%a %U' .env.produktion
+grep -c '^ANTHROPIC_API_KEY=sk-ant-' .env.produktion
+```
+
+Erwartet: `600 devboard` und `1`. Steht dort `0`, ist die Zeile falsch geschrieben oder der Key
+nicht eingefügt; steht dort `2`, ist die Variable doppelt – dann gilt nur **eine** davon, und welche, sieht man
+der Datei nicht an. Genau so ein doppelter Eintrag hätte am 22.08.2026 beinahe die Produktionsdaten gekostet
+(`17_MISTAKES_AND_LESSONS.md`).
+
+### Schritt 3 – Das Backend neu starten
+
+Docker liest `env_file` nur beim **Anlegen** eines Containers. Ein einfacher Neustart reicht nicht:
+
+```
+docker compose -f docker-compose.produktion.yml up -d --force-recreate backend
+docker inspect --format '{{.State.Health.Status}}' devboard-prod-backend-1
+```
+
+Erwartet nach einigen Sekunden: `healthy`. Bei `unhealthy` oder einem Neustart-Kreislauf:
+`docker compose -f docker-compose.produktion.yml logs --tail 50 backend` – das Env-Schema meldet beim
+Start, welche Variable es ablehnt.
+
+### Schritt 4 – Prüfen, dass er wirklich an ist
+
+1. Im Browser auf devboard.info anmelden (oder die Demo starten) und ein Projekt öffnen: Das Feld
+   „Frag dein Board…“ ist sichtbar. *(gilt ab Scheibe 4)*
+2. Eine einfache Frage stellen, etwa „Was ist diese Woche fällig?“ – es kommt eine Antwort.
+3. In der Anthropic Console unter **Usage**: Die Anfrage ist zu sehen.
+4. In der Datenbank steht genau eine neue Zeile in `ai_usage`.
+
+### Schritt 5 – Die Messung (Scheibe 5)
+
+5 bis 10 typische Fragen stellen. Claude liest danach **nur die Zahlen** aus `ai_usage` aus (Tokens,
+Schritte, Ergebnis) und schreibt sie in die Doku – ohne Key, ohne Zugriff auf die Console.
+
+### Wenn etwas schiefgeht
+
+| Lage | Was tun |
+|---|---|
+| Assistent soll sofort aus | Zeile `ANTHROPIC_API_KEY=` leeren, Schritt 3 wiederholen. Ohne Key: 503, Feld weg. |
+| Key ist irgendwo aufgetaucht (Chat, Screenshot, Commit) | In der Console **sofort widerrufen**, neuen Key anlegen, Schritt 2 und 3. Ein Key, der einmal sichtbar war, wird nicht mehr „vorsichtig weiterbenutzt“. |
+| Antwort ist 503, Log sagt `budget_erschoepft` | Das Ausgabenlimit hat gegriffen – die Notbremse funktioniert. Nichts reparieren; entscheiden, ob mehr Guthaben sinnvoll ist. |
+| Antwort ist 503, Log sagt `nicht_konfiguriert` | Key falsch oder widerrufen. Schritt 2 prüfen. |
+
+---
+
 ## Definition of Done
 
 - [x] ADR-022 geschrieben, Plan abgenommen (09.12.2026)
