@@ -1542,6 +1542,7 @@ Zeitraum. Sobald der Server anfinge, „den 15." auszurechnen, müßte er eine Z
 | 3 | `GET/POST/PATCH/DELETE /projects`, `/tasks`, `PATCH /tasks/:id/position` |
 | 4 | ~~`GET …/activity`~~, ~~`GET …/dashboard/stats`~~ – **beide umgesetzt** |
 | 5 | ~~`POST/GET/DELETE …/projects/:projectId/repository`~~ – **umgesetzt** · `POST /webhooks/github/:connectionId` – Scheibe 5.3 |
+| 8 | ~~`POST …/projects/:projectId/assistant`~~, ~~`GET …/assistant/status`~~ – **umgesetzt** (Board-Assistent, Scheibe 3) |
 
 ---
 
@@ -1614,3 +1615,63 @@ unschön, aber harmlos – es entsteht kein Wachstum ohne Nutzung.
 Siehe **ADR-020**. Kurz: Ein gemeinsames Demo-Konto hieße, dass alle Besucher in dieselben Daten
 schreiben. Wer ausprobiert, benennt um und löscht – dafür ist eine Demo da. Nur sieht der *nächste*
 Besucher das Ergebnis, und der ist im Zweifel derjenige, auf den es ankommt.
+
+---
+
+## Board-Assistent (ADR-022)
+
+Beide Routen liegen unter einem Projekt. Der globale `MitgliedschaftsGuard` greift am `:orgId`, jedes
+Mitglied darf fragen. Ohne `ANTHROPIC_API_KEY` ist der Assistent aus.
+
+### `POST /organizations/:orgId/projects/:projectId/assistant`
+
+```json
+{ "frage": "Was ist diese Woche bei Max fällig?" }
+```
+
+`frage`: Zeichenkette, getrimmt, 3 bis 1000 Zeichen.
+
+**Antwort · 200 OK**
+
+```json
+{ "antwort": "Diese Woche ist bei Max fällig: …" }
+```
+
+| Status | Wann | Gebucht? |
+|---|---|---|
+| 200 | Antwort geliefert | ja, `OK` |
+| 400 | `frage` fehlt, ist zu kurz oder zu lang | nein |
+| 401 | nicht angemeldet | nein |
+| 404 | fremde Organisation, fremdes, archiviertes oder unbekanntes Projekt | nein |
+| 422 | Schrittgrenze erreicht, Antwort abgeschnitten oder vom Modell abgelehnt | ja, `STEP_LIMIT` / `INCOMPLETE` / `REFUSED` |
+| 429 | Grenze erreicht; `grund`: `GLOBAL_LIMIT`, `DEMO_LIMIT` oder `ORG_LIMIT` – **oder** die Anfragegrenze je IP (dann ohne `grund`) | nein |
+| 502 | Anbieter nicht erreichbar oder Anbieterfehler | ja, `ERROR` |
+| 503 | Assistent aus, Anbieter ausgelastet oder Budget beim Anbieter erschöpft | nur wenn ein Modellaufruf stattfand |
+| 504 | Gesamtfrist oder Zeitüberschreitung eines Aufrufs | ja, `TIMEOUT` |
+
+### `GET /organizations/:orgId/projects/:projectId/assistant/status`
+
+```json
+{ "aktiv": true, "demo": { "verbleibend": 2, "gesamt": 3 } }
+```
+
+`demo` ist `null` bei Organisationen ohne Demo-Kennzeichen. Das Frontend blendet das Eingabefeld
+bei `aktiv: false` aus (Scheibe 4).
+
+### Abwägungen
+
+**200 statt 201.** Es entsteht keine Ressource, die man abrufen könnte; die Buchung in `ai_usage`
+ist ein Nebenprodukt.
+
+**429 heißt nur: dein Kontingent.** Bremst der Anbieter, antwortet DevBoard 503 – sonst sähe ein
+Demo-Besucher bei einem Stau des Anbieters den Hinweis „Demo auf 3 Fragen begrenzt“. Ein 429 der
+Anfragegrenze je IP trägt keinen `grund`; daran unterscheidet das Frontend die beiden Fälle.
+
+**Fremde Organisation: 404, nicht 403** – wie überall seit Sprint 2: Ein 403 verriete, dass es die
+Organisation gibt.
+
+**Anfragegrenze 10 pro Minute und IP-Adresse**, strenger als die globale. Sie zählt pro IP, nicht pro
+Nutzer – ein Bot mit vielen Adressen kommt vorbei. Getragen wird der Kostenschutz von den Grenzen
+aus `ai_usage` (`08_DATABASE.md`).
+
+**Keine Gesprächshistorie.** Jede Frage ist eine eigene Anfrage; gespeichert wird nur die Buchung.
