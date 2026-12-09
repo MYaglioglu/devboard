@@ -1356,3 +1356,50 @@ Beide Male war die Regel dieselbe und beide Male fiel sie erst beim zweiten Hins
 
 > **Bevor man einen Fehler meldet, prüft man das Messgerät.** Und man prüft ihn auf dem Weg, der am
 > wenigsten dazwischen liegt – Codepunkte statt Bildschirmausgabe, DOM-Abfrage statt Screenshot.
+
+---
+
+## 2026-12-09 – Typfehler, die niemand gesehen hat, weil niemand nach ihnen gefragt hat
+
+**Was passiert ist.** Beim Bau des LLM-Clients lief zum ersten Mal `tsc` über das **ganze**
+Backend statt nur über den Build. Es meldete Fehler an drei Stellen, die alle schon länger bestanden:
+
+- `scripts/messung-dashboard.ts`: Beim Anlegen der Aufgaben fehlte `organizationId`. Seit ADR-021
+  trägt jede Aufgabe ihren Mandanten selbst – das Messskript wurde dabei vergessen und war seitdem
+  nicht mehr lauffähig.
+- `auth.service.spec.ts` und `refresh-token.service.spec.ts`: Zwei Tests fingen den erwarteten Fehler
+  mit `.catch((e: Error) => e)` ab und verglichen danach `.message`.
+- `webhooks.e2e-spec.ts`: Ein Testhelfer gab `Record<string, unknown>` in eine JSON-Spalte.
+
+**Warum es niemand bemerkt hat.** Jede Prüfung war grün, und keine war zuständig:
+
+- Der Build (`tsconfig.build.json`) lässt Tests und `scripts/` bewusst aus.
+- Jest übersetzt die Tests, **ohne** ihre Typen zu prüfen – die fehlerhaften Tests liefen grün.
+- ESLint prüft Stil und einige Regeln, aber keine Typzuweisungen.
+- Das Skript wird nur von Hand gestartet, und seit ADR-021 hatte es niemand gestartet.
+
+**Der Typfehler in den Tests war kein Formalismus.** `.catch((e: Error) => e)` liefert „Fehler
+*oder* Erfolgswert“. Läuft der Aufruf versehentlich durch, ist `.message` auf beiden Seiten
+`undefined`, und `expect(undefined).toBe(undefined)` ist grün. Im Auth-Test hätte die zweite Zeile
+das noch abgefangen, weil sie den Wortlaut prüft. Im Refresh-Test gab es nur den Vergleich – dort
+hätte der Test nichts mehr bewacht. Der Compiler hatte also recht, nur hatte ihn niemand gefragt.
+
+**Das Learning.**
+
+> **Eine Prüfung, die nicht läuft, ist keine Prüfung – auch dann nicht, wenn das Werkzeug dafür
+> schon im Projekt liegt.** `tsc` war die ganze Zeit installiert. Es wurde nur nie über die Dateien
+> geschickt, in denen die Fehler lagen.
+
+Das ist dieselbe Familie wie *die Anwendung wird gestartet, nicht nur getestet* (Sprint 2) und
+*ein Bauergebnis, das nie ausgeführt wird, ist ungetestet* (Sprint 6.1): Geprüft war, was die
+Pipeline zufällig anfasste – nicht, was im Repository liegt.
+
+**Was sich geändert hat.**
+
+- `npm run typecheck` (`tsc --noEmit -p tsconfig.json`) prüft alle Dateien und ist ein eigener
+  Schritt in der CI, direkt nach dem Lint.
+- Die beiden Auth-Tests benutzen `fehlerVon()`: Die Hilfsfunktion lässt den Test scheitern, wenn
+  kein Fehler kommt. Mutationsprobe: Ersetzt man den Aufruf durch ein erfolgreiches Promise, wird
+  genau dieser eine Test rot – mit der Meldung der Hilfsfunktion.
+- Das Messskript setzt `organizationId` und wurde einmal gestartet: wieder 42 gegen 4 Abfragen,
+  Ergebnisse identisch.

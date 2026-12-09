@@ -60,7 +60,7 @@ git log --oneline -3                                    # PRÜFUNG 3: alles auf 
 Nichts wird gemergt, ohne dass lokal grün ist:
 
 ```bash
-cd backend  && npm run lint:ci && npm test && npm run test:e2e && npm run build
+cd backend  && npm run lint:ci && npm run typecheck && npm test && npm run test:e2e && npm run build
 cd frontend && npm run lint:ci && npm test && npm run build
 ```
 
