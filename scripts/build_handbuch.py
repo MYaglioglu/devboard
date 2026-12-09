@@ -6,6 +6,8 @@ Aufruf aus dem Wurzelverzeichnis des Repositories:
     python scripts/build_handbuch.py                 -> beide Baende
     python scripts/build_handbuch.py --sprint 5      -> beide, mit Standangabe
     python scripts/build_handbuch.py --band lernbuch -> nur das Lernbuch
+    python scripts/build_handbuch.py --kapitel 21_LLM_INTEGRATION.md
+                                                     -> ein Kapitel als Heft
 
 Zwei Baende aus denselben Quelldateien: das LERNBUCH in Lernreihenfolge, die
 REFERENZ in Ablageordnung. Warum die Trennung noetig ist, steht bei LERNPFAD.
@@ -488,6 +490,11 @@ LERNPFAD = [
     "08_DATABASE.md",
     "09_API.md",
 
+    # Ein Baustein, der ueber das Backend hinaus nach aussen spricht. Steht
+    # hinter 09_API, weil er dessen Muster (Guards, Pipes, Statuscodes)
+    # voraussetzt, und vor dem Frontend, weil er kein Frontend-Thema ist.
+    "21_LLM_INTEGRATION.md",
+
     # Frontend - REACT VOR FRONTEND, und das ist der Grund, warum diese Liste
     # ueberhaupt existiert. 18_FRONTEND beginnt bei Next.js und setzt JSX,
     # Hooks und Schluessel voraus. Nach Dateinamen sortiert stuende 20_REACT
@@ -564,6 +571,9 @@ UEBERGAENGE = {
         "Die Daten liegen jetzt richtig. Als Naechstes, wie sie nach aussen"
         " kommen - und welche Zusagen dabei gelten.",
     "09_API.md":
+        "Ein Endpoint fehlt noch: der, der selbst nach aussen spricht - an ein"
+        " Sprachmodell, dem man nicht trauen darf.",
+    "21_LLM_INTEGRATION.md":
         "Damit ist das Backend vollstaendig. Die Gegenseite beginnt bei React -"
         " dem, was das Frontend-Kapitel voraussetzt.",
     "20_REACT.md":
@@ -695,7 +705,20 @@ def main():
         default="beide",
         help="Welcher Band gebaut wird (Vorgabe: beide)",
     )
+    parser.add_argument(
+        "--kapitel",
+        default=None,
+        help="Nur dieses Kapitel aus docs/ als eigenes Heft bauen"
+             " (z. B. 21_LLM_INTEGRATION.md)",
+    )
     argumente = parser.parse_args()
+
+    # Ein einzelnes Kapitel als Heft - fuer die Vorbereitung auf ein Thema,
+    # wenn das ganze Buch (fast 300 Seiten) zu viel ist. Gleiche Stile,
+    # gleiche Umwandlung; nur die Auswahl der Dateien ist eine andere.
+    if argumente.kapitel:
+        baue_band("heft", argumente.sprint, nur=argumente.kapitel)
+        return
 
     baende = (
         ["lernbuch", "referenz"]
@@ -707,12 +730,25 @@ def main():
         baue_band(band, argumente.sprint)
 
 
-def baue_band(band: str, sprint):
+def baue_band(band: str, sprint, nur=None):
     docs_pfad = REPO / "docs"
-    dateien = waehle_dateien(docs_pfad, band)
 
-    bandname, bandbeschreibung = BAND_TITEL[band]
-    kurz = "Lernbuch" if band == "lernbuch" else "Referenz"
+    if nur:
+        # Die Vollstaendigkeitspruefung laeuft trotzdem: Ein Kapitel, das im
+        # Heft funktioniert, aber im Lernbuch fehlte, faellt sonst erst beim
+        # naechsten Gesamtbau auf.
+        waehle_dateien(docs_pfad, "lernbuch")
+        datei = docs_pfad / nur
+        if not datei.exists():
+            raise SystemExit(f"Kapitel nicht gefunden: {datei}")
+        dateien = [datei]
+        bandname = _kapitelname(datei).strip("„“")
+        bandbeschreibung = "Ein Kapitel aus dem DevBoard-Lernbuch"
+        kurz = f"Kapitel-{datei.stem}"
+    else:
+        dateien = waehle_dateien(docs_pfad, band)
+        bandname, bandbeschreibung = BAND_TITEL[band]
+        kurz = "Lernbuch" if band == "lernbuch" else "Referenz"
 
     if sprint is None:
         ziel = REPO / f"DevBoard-{kurz}.pdf"
