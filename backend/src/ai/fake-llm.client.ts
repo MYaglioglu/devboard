@@ -52,6 +52,7 @@ const STANDARD_VERBRAUCH: LlmUsage = { inputTokens: 100, outputTokens: 20 };
 
 export class FakeLlmClient implements LlmClient {
   readonly aufrufe: AufgezeichneterAufruf[] = [];
+  readonly gespraeche: FakeConversation[] = [];
   private naechster = 0;
 
   constructor(private readonly drehbuch: DrehbuchSchritt[]) {}
@@ -61,7 +62,11 @@ export class FakeLlmClient implements LlmClient {
   }
 
   startConversation(userMessage: string): FakeConversation {
-    return new FakeConversation(userMessage);
+    const gespraech = new FakeConversation(userMessage);
+    // Gemerkt, damit ein Test pruefen kann, WAS ans Modell gegangen waere -
+    // etwa das heutige Datum in der Nutzer-Nachricht.
+    this.gespraeche.push(gespraech);
+    return gespraech;
   }
 
   step(args: LlmStepArgs): Promise<{ result: LlmTurnResult; usage: LlmUsage }> {
