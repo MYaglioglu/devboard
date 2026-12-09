@@ -212,6 +212,10 @@ Board-Assistent, Agent-Schleife (09.12.2026):
 | `organizationId` im Filter von `aufgabenSuchen` | 1 E2E: „nichts bei falschem Paar“ | **genau dieser** |
 | `organizationId` in der Projektprüfung des Service | 1 E2E: 404 für das Projekt einer fremden Organisation | **genau dieser** |
 | `z.strictObject` → `z.object` im Werkzeugschema | 1 E2E: mitgeschickte Organisation wird abgelehnt | **genau dieser** |
+| `organizationId` in der Namenssuche von `aufgabeVorschlagen` | „fremde Organisation“ sicher; „mehrdeutig“ wahrscheinlich | **genau diese 2** |
+| Grenze von 3 Vorschlägen im Service | 1 E2E: „höchstens drei“ | **genau dieser** |
+| Prüfung „Fälligkeit nicht in der Vergangenheit“ | 1 E2E: „gestern“ (nicht „heute“) | **genau dieser** |
+| `treffer.length === 1` → `>= 1` | 1 E2E: „mehrdeutig“ | **genau dieser** |
 
 Die zweite Zeile hätte es ohne einen eigens dafür geschriebenen Test **nicht** gegeben: Über HTTP
 lässt sich ein Werkzeugaufruf mit falschem Paar aus Organisation und Projekt gar nicht herstellen,

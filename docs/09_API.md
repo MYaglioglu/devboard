@@ -1634,8 +1634,32 @@ Mitglied darf fragen. Ohne `ANTHROPIC_API_KEY` ist der Assistent aus.
 **Antwort · 200 OK**
 
 ```json
-{ "antwort": "Diese Woche ist bei Max fällig: …" }
+{
+  "antwort": "Ich habe dir eine Aufgabe vorgeschlagen. Max ist eingetragen.",
+  "vorschlaege": [
+    {
+      "title": "Login bricht bei Sonderzeichen ab",
+      "description": "Passwörter mit Umlaut scheitern.",
+      "akzeptanzkriterien": ["Umlaute funktionieren"],
+      "status": "TODO",
+      "dueDate": "2026-12-18",
+      "assigneeId": "…Nutzer-ID…",
+      "zustaendig": "Max Muster"
+    }
+  ]
+}
 ```
+
+`vorschlaege` ist meist leer und hat höchstens drei Einträge. **Gespeichert ist keiner davon.** Die
+Felder heißen wie im Körper von `POST …/tasks`, damit die Oberfläche den Anlegen-Dialog ohne
+Übersetzung füllen kann; gespeichert wird erst dort, mit allen Prüfungen. Dazu kommen zwei Felder nur
+zur Anzeige: `akzeptanzkriterien` (eine Aufgabe hat dafür keine Spalte) und `zustaendig`, der Name zu
+`assigneeId`.
+
+- `dueDate`: ein Tag `JJJJ-MM-TT` ohne Uhrzeit, oder `null`. Ein Datum in der Vergangenheit (nach
+  Berliner Kalender) wird zu `null`.
+- `assigneeId`: eine Nutzer-ID, nur wenn der genannte Name **genau ein** Mitglied dieser Organisation
+  trifft; sonst `null`. Das Modell sieht diese ID nie.
 
 | Status | Wann | Gebucht? |
 |---|---|---|

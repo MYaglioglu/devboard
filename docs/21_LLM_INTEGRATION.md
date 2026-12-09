@@ -605,7 +605,7 @@ bekommt, kann es weder weitergeben noch falsch verwenden.
 Vorschlag an die Antwort, und die Oberfläche zeigt eine Karte mit „Übernehmen". Gespeichert wird über
 den bestehenden `POST .../tasks` – mit allen Prüfungen, die es dort schon gibt.
 
-**Gebaut in Scheibe 3** (`aufgabenSuchen`; `aufgabeVorschlagen` folgt in Scheibe 4). Beim Bau hat ein
+**Gebaut in Scheibe 3** (`aufgabenSuchen`) und **4a** (`aufgabeVorschlagen`). Beim Bau hat ein
 Test eine Lücke gezeigt, die das Nachdenken übersehen hatte: `z.object` **entfernt** unbekannte
 Felder still, statt sie abzulehnen. Ein vom Modell mitgeschicktes `organizationId` wäre zwar
 wirkungslos gewesen – gelesen wird es nie –, aber das Modell hätte nie erfahren, dass es so etwas
@@ -617,6 +617,14 @@ rot, weil `projectId` allein schon eingrenzt und der Service vorher prüft, dass
 Organisation gehört. Der Organisationsfilter ist also die zweite Verteidigungslinie – und war
 unbewacht. Ein eigener Test ruft das Werkzeug deshalb **am Service vorbei** mit einem falschen Paar
 auf. Vier Mutationsproben, jede rot an der vorhergesagten Stelle, stehen in `12_TESTING.md`.
+
+`aufgabeVorschlagen` liefert zwei Dinge an zwei Empfänger: Das **Modell** bekommt nur „angezeigt,
+nichts gespeichert“ und Hinweise wie „Zuständigkeit offen“; der **Nutzer** bekommt den Vorschlag mit
+der Nutzer-ID des Zuständigen. Die ID bestimmt der Server, und nur, wenn der Name **genau ein**
+Mitglied dieser Organisation trifft – „Max“ kann Max Muster oder Maximilian sein, und eine falsche
+Zuweisung, die niemand bemerkt, ist schlimmer als eine offene. Auch hier steht der Mandant in der
+`WHERE`-Bedingung; die Mutationsprobe dazu macht einen Test mit einem gleichnamigen Mitglied einer
+fremden Organisation rot.
 
 
 ### In deinen Worten
@@ -913,7 +921,7 @@ BoardAssistantService
   |     llm.step(...)
   |       tool_use  -> Zod pruefen -> Werkzeug mit orgId/projectId VOM SERVER
   |                    aufgabenSuchen:     liest, max. 20 Treffer, keine IDs
-  |                    aufgabeVorschlagen: speichert NICHT, haengt Vorschlag an (Scheibe 4)
+  |                    aufgabeVorschlagen: speichert NICHT, haengt Vorschlag an
   |                    Fehler -> is_error zurueck ans Modell
   |       end_turn  -> fertig
   |       max_tokens / refusal                                       -> 422
@@ -922,7 +930,7 @@ BoardAssistantService
   |
   |-- finally: verbrauch.bucheVerbrauch(Summen, Schritte, Ergebnis)
   v
-200 { antwort }                      (ab Scheibe 4: { antwort, vorschlaege[] })
+200 { antwort, vorschlaege[] }
   |
   v
 Antwort anzeigen, Vorschlagskarten mit "Uebernehmen"
@@ -933,8 +941,9 @@ Der letzte Pfeil ist die Architekturentscheidung: **Der Assistent schreibt keine
 sichert genau das ab – nach jeder Frage ist die Tabelle `tasks` unverändert.
 
 Bis zur `BoardAssistantService`-Zeile ist der Weg seit Scheibe 3 **gebaut** und über HTTP getestet;
-gestartet wurde auch das gebaute Backend ohne Key – es antwortet mit dem echten Aus-Client 503. Die
-Oberfläche und die Vorschläge (die letzten drei Zeilen) folgen in Scheibe 4.
+gestartet wurde auch das gebaute Backend ohne Key – es antwortet mit dem echten Aus-Client 503. Seit
+Scheibe 4a hängen auch die Vorschläge an der Antwort, und ein Test legt einen davon unverändert über
+`POST …/tasks` an. Die Oberfläche (die letzten zwei Zeilen) folgt in Scheibe 4b.
 
 
 ### In deinen Worten
@@ -960,7 +969,7 @@ Zuordnung zu den Anforderungen, die in Stellen für „AI Fullstack" typischerwe
 | Anforderung | In DevBoard | Status |
 |---|---|---|
 | LLM-API in ein Produkt integrieren | Board-Assistent | Client und Endpoint gebaut (Scheibe 1, 3); Oberfläche geplant (4) |
-| Tool-Calling | `aufgabenSuchen`, `aufgabeVorschlagen`, `strict` + Zod-Prüfung | `aufgabenSuchen` gebaut (Scheibe 3); `aufgabeVorschlagen` geplant (4) |
+| Tool-Calling | `aufgabenSuchen`, `aufgabeVorschlagen`, `strict` + Zod-Prüfung | gebaut (Scheibe 3, 4a) |
 | Multi-Step-Agent | eigene Schleife, Schrittgrenze, Frist, Fehler zurück ans Modell | gebaut (Scheibe 3) |
 | RAG | Nachschlagen per Stichwortsuche vor der Antwort | Stichwortsuche gebaut (Scheibe 3); **Vektorsuche nicht gebaut** |
 | LLM-Gateway | `LlmClient`-Vertrag, Verlauf im Client | gebaut (Scheibe 1), **ein** Anbieter |
@@ -1183,6 +1192,19 @@ Besprechung kommen die Fragen nach `07_INTERVIEW_NOTES.md` und werden hier gestr
    Schleife würdest du dort genauso bauen, und was müsste sich ändern?
    *Nachlesen:* L5, L8; `definiereWerkzeug()` in `backend/src/assistant/werkzeug.ts`.
 
+### Scheibe 4a – das Vorschlags-Werkzeug
+
+1. `aufgabeVorschlagen` heißt „schreibende Absicht“, schreibt aber nichts. Was genau macht es
+   stattdessen, und welche Gefahr aus L10 entschärft das?
+   *Nachlesen:* L8, L10; `backend/src/assistant/werkzeuge/aufgabe-vorschlagen.ts`.
+2. *(Verworfene Alternative)* Warum gibt das Werkzeug `{ inhalt, vorschlag }` zurück, statt den
+   Vorschlag über einen Callback im Kontext abzulegen? Und warum zählt der **Service** die drei
+   Vorschläge und nicht das Werkzeug?
+   *Nachlesen:* `WerkzeugAusgabe` in `backend/src/assistant/werkzeug.ts`, `schleife()` im Service.
+3. *(Brücke zum Produkt)* Ein Kunde sagt: „Der Assistent soll die Aufgabe gleich anlegen, das
+   Klicken nervt.“ Was antwortest du, und was müsste gebaut sein, bevor du Ja sagst?
+   *Nachlesen:* ADR-022, Punkt 9; L8, L10.
+
 ### Antworten zu Scheibe 1
 
 **1. Verlauf im Client.** Weil der Verlauf Teile enthält, die nur der Anbieter versteht und die
@@ -1311,3 +1333,32 @@ Modells. Ändern müsste sich:
   „Werkzeuge können nur lesen“ die Sicherheit nicht mehr. ADR-022 sagt selbst: Dann braucht die
   Entscheidung eine Nachfolgerin.
 - **Messung je Werkzeug.** Dauer, Fehlerquote und Kosten je Werkzeug und Kunde, nicht nur je Frage.
+
+### Antworten zu Scheibe 4a
+
+**1. Was es statt Schreiben tut.** Es prüft die Eingabe, löst den Namen unter den Mitgliedern
+**dieser** Organisation zu einer Nutzer-ID auf (nur bei genau einem Treffer), lässt eine Fälligkeit
+in der Vergangenheit weg und gibt einen **Vorschlag** zurück. Der hängt an der HTTP-Antwort; die
+Oberfläche zeigt eine Karte, und erst der Klick auf „Anlegen“ speichert – über den bestehenden
+`POST …/tasks`, mit allen Prüfungen dort. Entschärft wird die **indirekte Prompt-Injection**: Bringt
+ein präparierter Titel das Modell dazu, das Werkzeug aufzurufen, entsteht eine Karte, die ein Mensch
+sieht und verwerfen kann – keine Aufgabe in der Datenbank. In der Datei steht kein `create`,
+`update` oder `delete`, und ein Test zählt die Zeilen in `tasks` vor und nach der Frage.
+
+**2. Rückgabe statt Callback, Service statt Werkzeug.** Ein Callback wie `kontext.merke(vorschlag)`
+wäre ein Seiteneffekt, den man der Signatur nicht ansieht: Wer das Werkzeug liest, müsste wissen,
+dass irgendwo jemand mitschreibt. Mit `{ inhalt, vorschlag }` steht im **Rückgabetyp**, was
+herauskommt, und ein Unit-Test prüft es ohne Attrappe für den Kontext. Die Grenze von drei zählt der
+Service, weil nur er **alle** Aufrufe einer Frage sieht – das Werkzeug kennt nur seinen einen
+Aufruf, auch wenn das Modell vier im selben Schritt schickt. Der vierte geht als Fehler ans Modell
+zurück, damit es in seiner Antwort nicht einen Vorschlag behauptet, den niemand sieht.
+
+**3. „Gleich anlegen“.** *(Nicht gebaut – so würde ich antworten.)* Erst die Frage nach dem
+Schaden: Was passiert, wenn das Modell sich irrt oder ein Aufgabentitel es dazu bringt, zwanzig
+Aufgaben anzulegen? Heute trägt die Sicherheit genau der Klick; ADR-022 sagt, dass eine schreibende
+Fassung eine neue Entscheidung braucht. Bevor ich Ja sage, müsste es geben: eine **Freigabe als
+Einstellung** (Organisation entscheidet, nicht der Entwickler), eine **Obergrenze** je Frage,
+**Rückgängig machen** (die Aufgaben einer Frage gemeinsam löschen), einen **Eintrag im
+Aktivitäts-Feed** mit „vom Assistenten angelegt“, damit es sichtbar bleibt, und Werkzeuge, die mit
+den Rechten des fragenden Nutzers laufen. Eine Zwischenlösung ohne neue Risiken: ein Knopf „Alle
+anlegen“ über mehreren Karten – weniger Klicks, aber immer noch ein Mensch, der entscheidet.

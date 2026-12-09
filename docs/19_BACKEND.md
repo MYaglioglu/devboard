@@ -73,7 +73,7 @@ backend/
     ├── dashboard/     Kennzahlen                                   176 Zeilen
     ├── webhooks/      GitHub-Integration                         1.618 Zeilen
     ├── ai/            Sprachmodell: Client, Fehler, Verbrauch    1.049 Zeilen
-    ├── assistant/     Board-Assistent: Schleife, Werkzeuge         887 Zeilen
+    ├── assistant/     Board-Assistent: Schleife, Werkzeuge       1.158 Zeilen
     │
     └── generated/     Prisma-Client. NICHT von Hand pflegen.
 ```
@@ -442,7 +442,7 @@ HTTP-Antwort
   Zeile darüber. **Authentifizierung vor Autorisierung.** Stünde er davor, liefe er ohne
   angemeldeten Nutzer – er wirft dann ausdrücklich, statt stillschweigend durchzuwinken.
 
-## A10 · `src/ai/` und `src/assistant/` – 8 + 7 Dateien, 1.049 + 887 Zeilen
+## A10 · `src/ai/` und `src/assistant/` – 8 + 9 Dateien, 1.049 + 1.158 Zeilen
 
 Zwei Ordner, weil es zwei Fragen sind: `ai/` ist, was **jede** Funktion mit einem Sprachmodell
 braucht; `assistant/` ist, was nur der Board-Assistent braucht. Eine zweite Funktion – etwa eine
@@ -463,6 +463,8 @@ mitzuschleppen. Entscheidung: ADR-022; Lernstoff: `21_LLM_INTEGRATION.md`.
 | `assistant/board-assistant.service.ts` | **die Agent-Schleife**: Vorprüfungen, Schritte, Frist, Buchung im `finally` |
 | `assistant/werkzeug.ts` | `definiereWerkzeug()` – Zod-Prüfung jeder Werkzeugeingabe an einer Stelle |
 | `assistant/werkzeuge/aufgaben-suchen.ts` | das Lese-Werkzeug, Mandant aus dem Kontext |
+| `assistant/werkzeuge/aufgabe-vorschlagen.ts` | schreibende Absicht, die **nichts schreibt**: Name → Nutzer-ID nur bei eindeutigem Treffer |
+| `assistant/vorschlag.ts` | der Typ `Vorschlag`, Felder wie bei `POST …/tasks` |
 | `assistant/board-assistant.prompt.ts` | stabiler System-Prompt, Datum in der Nutzer-Nachricht |
 | `assistant/kalendertag.ts` | die **eine** Stelle mit Zeitzone (Europe/Berlin) |
 
