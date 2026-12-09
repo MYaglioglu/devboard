@@ -289,6 +289,17 @@ Die zwei Regeln, auf die sich alles zurückführen lässt:
   Fehlermeldung, Feld ausgeblendet, Demo-Zähler.
 - **Fällt zuerst weg, wenn die Zeit knapp wird.** Ein Assistent, der nur Fragen beantwortet, deckt
   Tool-Calling, mehrere Schritte und Mandantentrennung bereits ab.
+- **Beim Bau geändert (10.12.2026):**
+  - In zwei Pull Requests geteilt: **4a** Werkzeug und Antwortform (Backend), **4b** Oberfläche.
+  - Parameter `optional` statt „Datum oder null“: Das Modell lässt weg, was der Nutzer nicht nennt.
+  - Ein Werkzeug liefert `{ inhalt, vorschlag? }` – `inhalt` ans Modell, `vorschlag` am Modell vorbei
+    an den Nutzer.
+  - „Heute“ steht im `WerkzeugKontext` (Uhr der Schleife, Europe/Berlin); ein Datum davor wird `null`
+    mit Hinweis ans Modell. Heute selbst ist erlaubt.
+  - Namenssuche per `contains` unter den Mitgliedern der Organisation; bei mehreren Treffern nennt der
+    Hinweis bis zu fünf Namen, damit das Modell nachfragen kann.
+  - Die Grenze von 3 Vorschlägen prüft der Service; der vierte geht als Fehler ans Modell zurück.
+  - Vorschlag-Felder auf Englisch wie bei `POST …/tasks`, dazu `akzeptanzkriterien` und `zustaendig`.
 
 ## Scheibe 5 – Doku und Betrieb
 
