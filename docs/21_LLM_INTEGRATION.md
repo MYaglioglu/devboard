@@ -428,20 +428,32 @@ ich will genau diesen Code erklären können.
 Das SDK wirft eigene Fehlerklassen. Sie werden **von spezifisch nach allgemein** abgefragt und in
 eigene Fehler übersetzt – der Service soll nicht wissen, welcher Anbieter dahintersteht.
 
-```ts
-try {
-  return await this.client.messages.create(params, { timeout: timeoutMs });
-} catch (fehler) {
-  if (fehler instanceof Anthropic.AuthenticationError) {
-    this.logger.error('Anthropic-Key ungueltig');   // unser Problem, nicht das des Nutzers
-    throw new LlmNotConfiguredError();              // -> 503
-  }
-  if (fehler instanceof Anthropic.RateLimitError) throw new LlmBusyError();       // -> 429
-  if (fehler instanceof Anthropic.APIConnectionError) throw new LlmTimeoutError(); // -> 504
-  if (fehler instanceof Anthropic.APIError) throw new LlmUpstreamError();         // -> 502
-  throw fehler;
-}
-```
+**Gebaut in Scheibe 1:** `backend/src/ai/anthropic-llm.client.ts` (Methode `uebersetze`) und
+`backend/src/ai/llm-fehler.ts` (Abbildung auf HTTP).
+
+| SDK-Fehler | eigene Art | nach außen |
+|---|---|---|
+| `APIConnectionTimeoutError`, `GatewayTimeoutError` | `zeitueberschreitung` | 504 |
+| `APIConnectionError` | `nicht_erreichbar` | 502 |
+| `AuthenticationError`, `PermissionDeniedError` | `nicht_konfiguriert` | 503 |
+| `PaymentRequiredError`, `RateLimitError` mit Code `enforced_spend_limit_reached` | `budget_erschoepft` | 503 |
+| `RateLimitError`, `OverloadedError` | `ausgelastet` | 503 |
+| jeder andere `APIError` | `anbieterfehler` | 502 |
+| kein `APIError` | – | unverändert weiter |
+
+Drei Entscheidungen darin:
+
+- **Die Reihenfolge ist Pflicht.** `APIConnectionTimeoutError` erbt von `APIConnectionError`, der von
+  `APIError`. Stünde die allgemeine Klasse zuerst, käme die spezielle nie an die Reihe.
+- **Kein 429 für einen Engpass beim Anbieter.** 429 heißt im Frontend „dein Kontingent ist
+  aufgebraucht" und zeigt den Demo-Hinweis. Bremst der Anbieter, ist das nicht die Schuld des
+  Nutzers – also 503.
+- **Die Notbremse hat einen eigenen Namen.** Ist das Guthaben leer (402) oder das Ausgabenlimit
+  erreicht (429 mit dem Code `enforced_spend_limit_reached`), hat die Grenze beim Anbieter gegriffen.
+  Das wird als Fehler geloggt, nach außen steht dieselbe Meldung wie bei fehlendem Key – ob Key
+  oder Guthaben fehlt, geht den Besucher nichts an.
+
+Geloggt werden Status, Typ, Code und Request-ID, nie Inhalte. Ein Test prüft genau das.
 
 - **Nie den Fehlertext vergleichen** (`message.includes('rate')`). Texte ändern sich, Klassen nicht.
 - **Keine eigene Wiederholungsschleife.** Das SDK wiederholt Netz- und Serverfehler selbst
@@ -466,7 +478,8 @@ eigene „nochmal versuchen"-Schleife: Das SDK versucht es schon selbst einmal. 
 
 ## L7 · Das Gateway: ein Vertrag, der Anbieter dahinter
 
-Der Service, der die Schleife fährt, kennt **kein** Anthropic. Er kennt einen Vertrag:
+Der Service, der die Schleife fährt, kennt **kein** Anthropic. Er kennt einen Vertrag – gebaut in
+Scheibe 1, `backend/src/ai/llm-client.ts`:
 
 ```ts
 export type LlmTurnResult =
@@ -475,8 +488,13 @@ export type LlmTurnResult =
   | { kind: 'incomplete' }
   | { kind: 'refused' };
 
+export interface LlmConversation {
+  addToolResults(results: LlmToolResult[]): void;   // die Modellantwort haengt step() selbst an
+}
+
 export interface LlmClient {
   isEnabled(): boolean;
+  startConversation(userMessage: string): LlmConversation;
   step(args: { system: string; conversation: LlmConversation; tools: LlmTool[];
                maxTokens: number; timeoutMs: number }):
     Promise<{ result: LlmTurnResult; usage: { inputTokens: number; outputTokens: number } }>;
@@ -895,11 +913,11 @@ Zuordnung zu den Anforderungen, die in Stellen für „AI Fullstack" typischerwe
 
 | Anforderung | In DevBoard | Status |
 |---|---|---|
-| LLM-API in ein Produkt integrieren | Board-Assistent | geplant (Scheibe 1–4) |
+| LLM-API in ein Produkt integrieren | Board-Assistent | Client gebaut (Scheibe 1); Endpoint geplant (3–4) |
 | Tool-Calling | `aufgabenSuchen`, `aufgabeVorschlagen`, `strict` + Zod-Prüfung | geplant (Scheibe 3, 4) |
 | Multi-Step-Agent | eigene Schleife, Schrittgrenze, Frist, Fehler zurück ans Modell | geplant (Scheibe 3) |
 | RAG | Nachschlagen per Stichwortsuche vor der Antwort | geplant; **Vektorsuche nicht gebaut** |
-| LLM-Gateway | `LlmClient`-Vertrag, Verlauf im Client | geplant, **ein** Anbieter |
+| LLM-Gateway | `LlmClient`-Vertrag, Verlauf im Client | gebaut (Scheibe 1), **ein** Anbieter |
 | Multi-Tenant | Mandant in jedem Werkzeug vom Server, Test und Mutationsprobe | geplant (Scheibe 3) |
 | Token-Metering | Buchung je Frage, drei Grenzen | geplant (Scheibe 2) |
 | Datenhoheit, EU | Datenminimierung, im ADR offen benannt | geplant; **EU-Routing nicht gebaut** |
