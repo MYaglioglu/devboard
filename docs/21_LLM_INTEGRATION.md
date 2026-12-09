@@ -1110,10 +1110,10 @@ erklären, der nicht programmiert.
 
 ## Offene Lernfragen
 
-Fragen zu Code, der **schon gebaut** ist, die du noch in deinen eigenen Worten beantwortest. Die
-Antworten stehen absichtlich nicht hier – nachlesen darfst du im Code und in den genannten Lektionen.
-Erst nach der Besprechung kommen sie mit ausformulierter Antwort nach `07_INTERVIEW_NOTES.md` und
-werden hier gestrichen.
+Fragen zu Code, der **schon gebaut** ist. Die Antworten stehen unter den Fragen, damit du sie
+nachlesen kannst – versuch es aber zuerst selbst, laut und in deinen eigenen Worten. Eine Antwort,
+die du nur wiedererkennst, trägt im Gespräch nicht; eine, die du selbst gefunden hast, schon. Nach der
+Besprechung kommen die Fragen nach `07_INTERVIEW_NOTES.md` und werden hier gestrichen.
 
 ### Scheibe 1 – der LLM-Client
 
@@ -1142,3 +1142,90 @@ werden hier gestrichen.
    Grenze zu prüfen. Was müsste an Tabelle und Prüfung anders sein?
    *Nachlesen:* L9; die getrennten Spalten `inputTokens` und `outputTokens` und der Kommentar zur
    Token-Summe in `pruefeGrenzen()`.
+
+### Antworten zu Scheibe 1
+
+**1. Verlauf im Client.** Weil der Verlauf Teile enthält, die nur der Anbieter versteht und die
+**unverändert** zurückmüssen: Denkblöcke mit ihrer Signatur, `tool_use`-Blöcke mit den IDs, auf die
+sich die Werkzeugergebnisse beziehen. Läge der Verlauf im Service, müsste der Service das Format von
+Anthropic kennen – und bei einem zweiten Anbieter ein zweites. So sieht der Service nur
+`startConversation()` und `addToolResults()`, und jeder Client führt sein eigenes Format. Nebenbei
+prüft der Client, dass die zurückgegebenen IDs zu den offenen Werkzeugaufrufen passen; ein Fehler
+dort würde sonst erst beim Anbieter als 400 auffallen. Im Gespräch: „Der Verlauf ist ein
+Implementierungsdetail des Anbieters, also gehört er hinter den Vertrag.“
+
+**2. Warum nicht `betaZodTool`.** `betaZodTool` gehört zum Tool Runner des SDK, also zu einer Schleife,
+die das SDK selbst fährt. ADR-022 hat bewusst eine **eigene** Schleife gewählt, weil DevBoard an jedem
+Schritt eingreifen muss: Schrittgrenze, Gesamtfrist, den Mandanten vom Server einsetzen,
+Werkzeugfehler als `is_error` zurückgeben, Verbrauch buchen. Dazu kommt der Vertrag: `LlmTool`
+beschreibt ein Werkzeug mit einem Zod-Schema, **ohne** Anthropic zu kennen; mit `betaZodTool` steckte
+das SDK eines Anbieters in jeder Werkzeugdefinition. Und die eigene Funktion macht sichtbar, was
+wirklich verschickt wird: Angaben, die der strikte Modus nicht versteht (`minLength`, `pattern`, …),
+werden entfernt, und Zod prüft sie danach selbst. Der Preis: rund 100 Zeilen eigener Code mit sieben
+Tests, die das SDK sonst mitgebracht hätte.
+
+**3. Woher ein 429 kommt.** In DevBoard bedeutet ein 429 nach außen **immer**: dein Kontingent ist
+aufgebraucht. Er kommt nur aus `GrenzeErreicht` (Scheibe 2) und trägt einen `grund`: `GLOBAL_LIMIT`,
+`DEMO_LIMIT` oder `ORG_LIMIT`. Bremst dagegen der Anbieter, wirft das SDK einen `RateLimitError` oder
+`OverloadedError`. Der Client übersetzt den nach **Klasse**, nicht nach Fehlertext, in `ausgelastet`,
+und das geht als **503** hinaus. Ein Sonderfall ist der `RateLimitError` mit dem Code
+`enforced_spend_limit_reached`: Dann ist das Ausgabenlimit beim Anbieter erreicht. Das wird
+`budget_erschoepft`, nach außen ebenfalls 503, im Log als Fehler.
+
+Der Unterschied ist wichtig, weil drei Dinge daran hängen:
+- **Die Meldung:** Der Demo-Hinweis wäre bei einem Stau des Anbieters eine falsche Auskunft.
+- **Das Wiederholen:** Ein Stau ist in Sekunden vorbei. Ein aufgebrauchtes Kontingent erst im
+  nächsten Monat.
+- **Wer handeln muss:** Kontingent aufgebraucht ist normaler Betrieb. Ein bremsender Anbieter oder
+  ein erreichtes Ausgabenlimit ist ein Fall für den Betreiber.
+
+In einem Gateway-Produkt kommt eine vierte Frage dazu: wem man das in Rechnung stellt.
+
+### Antworten zu Scheibe 2
+
+**1. Warum `SET NULL` statt `CASCADE`.** Sonst ließe sich die globale Grenze aushebeln. Der
+Demo-Zugang löscht abgelaufene Demo-Organisationen (ADR-020). Verschwänden ihre Buchungen mit ihnen,
+sänke der Monatszähler wieder – und ein Bot, der sich für jeden Versuch eine neue Demo holt, bekäme
+nach jeder Aufräumrunde neue Fragen. Genau gegen diesen Bot ist die globale Grenze da. Anders als bei
+Projekten oder Aufgaben gehört eine Buchung nicht nur dem Mandanten, sie ist auch der Kassenbeleg des
+**Betreibers**. Nach dem Löschen bleiben nur Zahlen, ein Modellname und ein Zeitpunkt – nichts
+Persönliches, deshalb ist das Aufbewahren unproblematisch; auch `userId` wird auf `NULL` gesetzt.
+Gefunden wurde das beim Bau, nicht beim Planen; ein eigener Test löscht so eine Organisation, und die
+Mutationsprobe mit `CASCADE` macht genau ihn rot.
+
+**2. Prüfen vorher, buchen nachher – die Alternativen.**
+
+| Alternative | Wie | Warum nicht gebaut |
+|---|---|---|
+| Reservieren | vor der Frage den schlimmsten Fall buchen, danach auf den echten Wert korrigieren | zweiter Schreibzugriff je Frage, und Reservierungen abgestürzter Fragen müssen aufgeräumt werden |
+| Sperre je Organisation | Prüfen und Buchen unter `SELECT … FOR UPDATE` auf der Organisationszeile | eine Frage dauert bis zu 45 s; so lange eine Transaktion offen zu halten, blockiert jede andere Frage der Organisation |
+| Bedingter Zähler | eine Zählerzeile je Organisation und Monat, `UPDATE … SET fragen = fragen + 1 WHERE fragen < grenze` | geht für **Fragen** exakt und ohne Sperre, aber nicht für **Tokens** – die stehen erst nach der Frage fest |
+
+Der Fehler, der bleibt: Zwei gleichzeitige Fragen können eine Grenze um je eine Frage überschreiten.
+Der Schaden liegt bei Bruchteilen eines Cents, und die harte Grenze liegt ohnehin beim Anbieter. Das
+ist die Regel aus Sprint 3: **pessimistisch sperren, wenn ein Konflikt Schaden anrichtet,
+optimistisch, wenn er nur wenig kostet.** Im Gespräch gehört dazu der Satz, wann sich das ändert:
+sobald die Grenze ein bezahltes Budget ist.
+
+**3. Abrechnung in Euro statt weicher Grenze.** Das wäre **nicht gebaut**, sondern so würde ich es
+angehen:
+
+- **Preis zur Buchungszeit festhalten.** Preise ändern sich; eine Rechnung muss den Preis von
+  damals kennen. Also Preis je Token-Art (oder eine Preistabellen-Version) in die Zeile.
+- **Token-Arten getrennt speichern.** Heute stecken die Cache-Tokens in `inputTokens` – für eine
+  Grenze in Ordnung, für eine Rechnung falsch, weil Cache-Lesen und Cache-Schreiben anders kosten
+  als normale Eingabe.
+- **Geld nie als Gleitkommazahl.** Ganzzahlige Cent oder `numeric`, dieselbe Lehre wie bei den
+  Positionen in Sprint 3.
+- **Ein Buchungsjournal statt veränderbarer Zeilen.** Nie ändern, nie löschen; Korrekturen als
+  Gegenbuchung. Dazu eine Aufbewahrungsfrist nach Steuerrecht statt „löschen, wenn die Organisation
+  geht“.
+- **Idempotenz.** Ein Schlüssel je Anfrage, damit eine Wiederholung nicht doppelt bucht – wie die
+  `deliveryId` beim Webhook.
+- **Abgleich mit dem Anbieter.** Die Request-ID des Anbieters je Buchung, damit sich die eigene
+  Rechnung gegen seine prüfen lässt.
+- **Harte Budgets.** Brauchen eine Reservierung (Frage 2), weil „ein bisschen drüber“ dann echtes
+  Geld ist.
+
+Die getrennten Spalten `inputTokens` und `outputTokens` sind dafür schon die richtige Grundlage – die
+Grenze zählt sie zusammen, die Zeilen halten sie auseinander.
