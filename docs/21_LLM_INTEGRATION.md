@@ -660,6 +660,22 @@ Optimistisch, wenn er nur wenig kostet.** Hier kostet er Bruchteile eines Cents.
 **Und das Rate Limit?** `@nestjs/throttler` zählt in DevBoard pro **IP-Adresse**. Ein Bot mit vielen
 Adressen kommt daran vorbei – deshalb ist es Ergänzung, nicht Schutz.
 
+**Gebaut in Scheibe 2** (`backend/src/ai/ai-usage.service.ts`, Tabelle in `08_DATABASE.md`). Zwei
+Dinge sind beim Bau anders geworden als geplant:
+
+- **Buchungen überleben ihre Organisation.** Der Demo-Zugang löscht abgelaufene Demo-Organisationen.
+  Wären ihre Buchungen mitgelöscht worden (`CASCADE`), wäre der Monatszähler wieder gesunken – und
+  der Bot aus dem Absatz oben hätte seine Fragen zurückbekommen. Deshalb `ON DELETE SET NULL`: Die
+  Zeile bleibt und zählt global weiter. Ein Test löscht genau so eine Organisation und prüft, dass
+  die Grenze zu bleibt.
+- **Der Monat ist ein UTC-Monat.** Er ist eine Abrechnungsgrenze, keine Anzeige; eine Zeitzone mit
+  Sommerzeit hätte zweimal im Jahr eine Stunde, die in keinen oder in zwei Monate fällt.
+
+Die Tests laufen gegen PostgreSQL, nicht gegen eine Attrappe – eine nachgebaute Datenbank würde nur
+prüfen, dass die Attrappe tut, was man ihr gesagt hat. Weil die globale Grenze **alle** Zeilen
+zählt, bucht jeder Test in einen eigenen Monat weit in der Zukunft. Drei Mutationsproben, jede rot
+an der vorhergesagten Stelle, stehen in `12_TESTING.md`.
+
 
 ### In deinen Worten
 
@@ -675,8 +691,12 @@ Die echte Notbremse ist aber nicht im Code, sondern bei Anthropic: wenig Guthabe
 einer Prepaid-Karte, kein automatisches Nachladen. Selbst wenn mein Code einen Fehler hat, kann nicht
 mehr weg, als drauf ist.
 
+Und der Kassenbon bleibt liegen, auch wenn die Demo-Firma weggeräumt wird. Sonst könnte ein Bot sich
+Firma um Firma holen, die Firmen werden gelöscht, das Kassenbuch sieht wieder leer aus – und er
+fängt von vorne an.
 
-> **Merksatz:** Eine Grenze pro Mandant schützt die Mandanten voreinander, nicht dich vor allen zusammen. Die letzte Notbremse ist das Guthaben beim Anbieter.
+
+> **Merksatz:** Eine Grenze pro Mandant schützt die Mandanten voreinander, nicht dich vor allen zusammen. Die letzte Notbremse ist das Guthaben beim Anbieter. Und was gezählt wird, darf nicht mit dem verschwinden, was gezählt wurde.
 
 ---
 
@@ -919,7 +939,7 @@ Zuordnung zu den Anforderungen, die in Stellen für „AI Fullstack" typischerwe
 | RAG | Nachschlagen per Stichwortsuche vor der Antwort | geplant; **Vektorsuche nicht gebaut** |
 | LLM-Gateway | `LlmClient`-Vertrag, Verlauf im Client | gebaut (Scheibe 1), **ein** Anbieter |
 | Multi-Tenant | Mandant in jedem Werkzeug vom Server, Test und Mutationsprobe | geplant (Scheibe 3) |
-| Token-Metering | Buchung je Frage, drei Grenzen | geplant (Scheibe 2) |
+| Token-Metering | Buchung je Frage, drei Grenzen | gebaut (Scheibe 2); benutzt ab dem Endpoint (Scheibe 3) |
 | Datenhoheit, EU | Datenminimierung, im ADR offen benannt | geplant; **EU-Routing nicht gebaut** |
 | SSO | – | **nicht gebaut** |
 
@@ -1085,3 +1105,40 @@ auswendig aufzusagen, dann hast du es verstanden. Am besten laut, als würdest d
 erklären, der nicht programmiert.
 
 > **Merksatz:** Verstanden hast du es, wenn du es jemandem erklären kannst, der nicht programmiert.
+
+---
+
+## Offene Lernfragen
+
+Fragen zu Code, der **schon gebaut** ist, die du noch in deinen eigenen Worten beantwortest. Die
+Antworten stehen absichtlich nicht hier – nachlesen darfst du im Code und in den genannten Lektionen.
+Erst nach der Besprechung kommen sie mit ausformulierter Antwort nach `07_INTERVIEW_NOTES.md` und
+werden hier gestrichen.
+
+### Scheibe 1 – der LLM-Client
+
+1. Warum liegt der Gesprächsverlauf im Anthropic-Client und nicht im Service, der die Schleife
+   fährt?
+   *Nachlesen:* L7; `backend/src/ai/llm-client.ts` (`LlmConversation`),
+   `backend/src/ai/anthropic-llm.client.ts` (`AnthropicConversation`).
+2. *(Verworfene Alternative)* Das SDK hat `betaZodTool`, das Zod-Schemas selbst umwandelt. Warum
+   gibt es stattdessen eine eigene Funktion?
+   *Nachlesen:* L3, L4; `backend/src/ai/anthropic-werkzeug-schema.ts`.
+3. *(Brücke zum Produkt)* Ein Kunde bekommt plötzlich 429-Fehler. Woran erkennt der Code, ob das
+   eigene Kontingent aufgebraucht ist oder der Anbieter bremst – und warum ist der Unterschied
+   wichtig?
+   *Nachlesen:* L6; `backend/src/ai/llm-fehler.ts`, `uebersetze()` in
+   `backend/src/ai/anthropic-llm.client.ts`.
+
+### Scheibe 2 – die Verbrauchszählung
+
+1. Warum werden die Buchungen in `ai_usage` beim Löschen einer Organisation **nicht** mitgelöscht,
+   obwohl jede andere Tabelle mit ihrer Organisation verschwindet?
+   *Nachlesen:* L9; `08_DATABASE.md`, Abschnitt `ai_usage`.
+2. *(Verworfene Alternative)* Geprüft wird vor der Frage, gebucht danach – zwei gleichzeitige Fragen
+   kommen beide durch. Welche Alternativen gibt es, und warum wurde keine davon gebaut?
+   *Nachlesen:* L9 (Tabelle „Die Lücke"); Kommentar über `AiUsageService`.
+3. *(Brücke zum Produkt)* Ein Produkt rechnet Tokens pro Kunde **in Euro** ab, statt nur eine weiche
+   Grenze zu prüfen. Was müsste an Tabelle und Prüfung anders sein?
+   *Nachlesen:* L9; die getrennten Spalten `inputTokens` und `outputTokens` und der Kommentar zur
+   Token-Summe in `pruefeGrenzen()`.

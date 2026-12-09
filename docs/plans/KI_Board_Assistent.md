@@ -175,6 +175,20 @@ Die zwei Regeln, auf die sich alles zurückführen lässt:
 - Tests: nicht erreicht / erreicht / Monatswechsel / **fremde Organisation zählt nicht mit** /
   Demo: dritte Frage geht, vierte nicht / **globale Grenze greift, obwohl jede Organisation unter
   ihrem Limit ist** (der Bot-Fall) / abgebrochene Frage wird trotzdem gebucht.
+- **Beim Bau geändert (09.12.2026):**
+  - `organizationId` und `userId` mit **`ON DELETE SET NULL`** statt Cascade. Der Demo-Zugang löscht
+    abgelaufene Demo-Organisationen; mit Cascade sänke der globale Monatszähler wieder, und ein Bot
+    bekäme neue Fragen. Eigener Test dafür.
+  - Kein Index auf `createdAt`: Die globale Grenze begrenzt die Tabelle auf rund 100 Zeilen im Monat
+    (Begründung in `08_DATABASE.md`).
+  - Zusätzliches Ergebnis `TIMEOUT` für die Gesamtfrist aus Scheibe 3 – sonst wäre später eine eigene
+    Migration nötig.
+  - CHECK-Bedingung gegen negative Zahlen, von Hand in der Migration.
+  - Namen im Code deutsch wie im Rest des Backends: `pruefeGrenzen`, `bucheVerbrauch`,
+    `demoKontingent` statt `assertWithinLimit`, `record`, `status`. `jetzt` als Parameter wie im
+    `DemoService`; der Monat ist ein UTC-Monat.
+  - Der Assistenten-Status für das Frontend („aktiv?") setzt sich erst in Scheibe 3 zusammen: Ob ein
+    Key gesetzt ist, weiß der LLM-Client, nicht der Verbrauchsdienst.
 
 ## Scheibe 3 – Agent-Schleife und Lese-Werkzeug
 
@@ -297,21 +311,5 @@ Die zwei Regeln, auf die sich alles zurückführen lässt:
 
 ## Offene Lernfragen
 
-Fragen zu bereits gebautem Code, die Murat noch in eigenen Worten beantwortet. Erst nach der
-Bewertung wandern sie mit ausformulierter Antwort nach `docs/07_INTERVIEW_NOTES.md` und werden hier
-gestrichen. Die Antworten stehen absichtlich **nicht** hier – nachlesen darf man im Code.
-
-### Scheibe 1 – LLM-Client (gebaut am 09.12.2026)
-
-1. Warum liegt der Gesprächsverlauf im Anthropic-Client und nicht im Service, der die Schleife
-   fährt?
-   *Nachlesen:* `backend/src/ai/llm-client.ts` (`LlmConversation`),
-   `backend/src/ai/anthropic-llm.client.ts` (`AnthropicConversation`).
-2. *(Verworfene Alternative)* Das SDK hat `betaZodTool`, das Zod-Schemas selbst umwandelt. Warum
-   gibt es stattdessen eine eigene Funktion?
-   *Nachlesen:* `backend/src/ai/anthropic-werkzeug-schema.ts`, Kapitel 21 (L3, L4).
-3. *(Brücke zum Produkt)* Ein Kunde bekommt plötzlich 429-Fehler. Woran erkennt der Code, ob das
-   eigene Kontingent aufgebraucht ist oder der Anbieter bremst – und warum ist der Unterschied
-   wichtig?
-   *Nachlesen:* `backend/src/ai/llm-fehler.ts`, `uebersetze()` in
-   `backend/src/ai/anthropic-llm.client.ts`, Abschnitt „Beim Bau geändert“ unter Scheibe 1.
+Stehen in `docs/21_LLM_INTEGRATION.md` am Kapitelende – dort landen sie im Lernbuch. Hier nicht
+doppelt, damit die beiden Fassungen nicht auseinanderlaufen.
