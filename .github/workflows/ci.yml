@@ -94,6 +94,16 @@ jobs:
       - name: Lint
         run: npm run lint:ci
 
+      # Prueft ALLE TypeScript-Dateien, nicht nur die fuer den Build.
+      # Der Build (`tsconfig.build.json`) laesst Tests und `scripts/` bewusst
+      # aus - siehe dort. Und Jest uebersetzt Tests, ohne ihre Typen zu
+      # pruefen. Zusammen hiess das: Typfehler in Tests und Skripten fielen
+      # niemandem auf. So lief `scripts/messung-dashboard.ts` seit ADR-021 nicht
+      # mehr, und zwei Auth-Tests haetten einen versehentlich erfolgreichen
+      # Aufruf als gruen gewertet.
+      - name: Typpruefung
+        run: npm run typecheck
+
       - name: Unit-Tests
         run: npm test
 
