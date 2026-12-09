@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Anthropic from '@anthropic-ai/sdk';
 
+import { AiUsageService } from './ai-usage.service';
 import { AnthropicLlmClient } from './anthropic-llm.client';
 import { DisabledLlmClient } from './disabled-llm.client';
 import { LLM_CLIENT, type LlmClient } from './llm-client';
@@ -35,6 +36,7 @@ export function erzeugeLlmClient(
 
 @Module({
   providers: [
+    AiUsageService,
     {
       provide: LLM_CLIENT,
       inject: [ConfigService],
@@ -45,6 +47,6 @@ export function erzeugeLlmClient(
         }),
     },
   ],
-  exports: [LLM_CLIENT],
+  exports: [LLM_CLIENT, AiUsageService],
 })
 export class AiModule {}
