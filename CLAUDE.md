@@ -157,6 +157,12 @@ optimistisch mit Rollback. dnd-kit liegt vom Board bereits vor; die Frage danebe
 Board eine `version` braucht und der Kalender nicht. Danach K.5 (Wochenleiste über dem Feed) und
 K.6 (ADR zur Zeitzonen-Aufteilung).
 
+**Erinnerung an Murat, nicht vergessen:** Sobald Scheibe 3 und 4 des Board-Assistenten auf `main`
+sind, ausführlich an die **Checkliste „den Assistenten einschalten“** in
+`docs/plans/KI_Board_Assistent.md` erinnern: Notbremse bei Anthropic (Guthaben klein, Auto-Reload
+aus, Ausgabenlimit), Key auf dem Server in `.env.produktion`, Backend mit `--force-recreate` neu
+anlegen, prüfen. Das macht Murat selbst – der Key läuft nie über Claude.
+
 **Offen und nicht technisch:** LinkedIn ist seit Woche 2 unverändert. Das Projekt ist vorzeigbar,
 das Handbuch ist ein Buch – was fehlt, ist, daß jemand davon erfährt. Ebenfalls nur über die
 GitHub-Oberfläche zu erledigen: Topics und Homepage-URL am Repository.
