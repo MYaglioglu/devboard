@@ -53,9 +53,9 @@ Die Fachlichkeit steckt in fünf Bereichen: **Auth**, **Mandantentrennung**, **K
 
 ```
 backend/
-├── prisma/            Schema und 11 Migrationen  ->  08_DATABASE.md
+├── prisma/            Schema und 12 Migrationen  ->  08_DATABASE.md
 ├── scripts/           Messskripte (kein Anwendungscode)
-├── test/              13 E2E-Testdateien mit eigener Jest-Konfiguration
+├── test/              15 E2E-Testdateien mit eigener Jest-Konfiguration
 └── src/
     ├── main.ts        Composition Root: Prozess starten
     ├── app.module.ts  Zusammenbau: Module, Guards, Filter, Middleware
@@ -72,11 +72,13 @@ backend/
     ├── activities/    Aktivitäten schreiben und lesen            1.013 Zeilen
     ├── dashboard/     Kennzahlen                                   176 Zeilen
     ├── webhooks/      GitHub-Integration                         1.618 Zeilen
+    ├── ai/            Sprachmodell: Client, Fehler, Verbrauch    1.049 Zeilen
+    ├── assistant/     Board-Assistent: Schleife, Werkzeuge         887 Zeilen
     │
     └── generated/     Prisma-Client. NICHT von Hand pflegen.
 ```
 
-Die drei Fundament-Ordner werden von allen benutzt und kennen selbst niemanden. Die sieben
+Die drei Fundament-Ordner werden von allen benutzt und kennen selbst niemanden. Die neun
 Fachordner kennen das Fundament, aber möglichst wenig voneinander.
 
 ## A2 · Fundament
@@ -439,6 +441,43 @@ HTTP-Antwort
 - Der `MitgliedschaftsGuard` braucht `anfrage.nutzer`, und das setzt der `AccessTokenGuard` eine
   Zeile darüber. **Authentifizierung vor Autorisierung.** Stünde er davor, liefe er ohne
   angemeldeten Nutzer – er wirft dann ausdrücklich, statt stillschweigend durchzuwinken.
+
+## A10 · `src/ai/` und `src/assistant/` – 8 + 7 Dateien, 1.049 + 887 Zeilen
+
+Zwei Ordner, weil es zwei Fragen sind: `ai/` ist, was **jede** Funktion mit einem Sprachmodell
+braucht; `assistant/` ist, was nur der Board-Assistent braucht. Eine zweite Funktion – etwa eine
+Zusammenfassung des Feeds – würde `ai/` wiederverwenden, ohne die Werkzeuge des Assistenten
+mitzuschleppen. Entscheidung: ADR-022; Lernstoff: `21_LLM_INTEGRATION.md`.
+
+| Datei | Rolle |
+|---|---|
+| `ai/llm-client.ts` | der **Vertrag** `LlmClient`: `isEnabled()`, `startConversation()`, `step()` |
+| `ai/anthropic-llm.client.ts` | die einzige Klasse, die das Anthropic-SDK kennt; führt den Verlauf, übersetzt SDK-Fehler |
+| `ai/disabled-llm.client.ts` | ohne `ANTHROPIC_API_KEY`: antwortet immer 503 (Null-Objekt) |
+| `ai/fake-llm.client.ts` | für Tests: spielt ein Drehbuch ab, kein echter Aufruf |
+| `ai/llm-fehler.ts` | eigene Fehlerarten und `alsHttpAusnahme()` – der Statuscode an **einer** Stelle |
+| `ai/anthropic-werkzeug-schema.ts` | Zod-Schema → Werkzeug-Schema für den strikten Modus |
+| `ai/ai-usage.service.ts` | `pruefeGrenzen()`, `bucheVerbrauch()`, `demoKontingent()` |
+| `ai/ai.module.ts` | wählt den Client anhand der Konfiguration |
+| `assistant/board-assistant.controller.ts` | `POST …/assistant`, `GET …/assistant/status` |
+| `assistant/board-assistant.service.ts` | **die Agent-Schleife**: Vorprüfungen, Schritte, Frist, Buchung im `finally` |
+| `assistant/werkzeug.ts` | `definiereWerkzeug()` – Zod-Prüfung jeder Werkzeugeingabe an einer Stelle |
+| `assistant/werkzeuge/aufgaben-suchen.ts` | das Lese-Werkzeug, Mandant aus dem Kontext |
+| `assistant/board-assistant.prompt.ts` | stabiler System-Prompt, Datum in der Nutzer-Nachricht |
+| `assistant/kalendertag.ts` | die **eine** Stelle mit Zeitzone (Europe/Berlin) |
+
+**Der Mandant ist kein Parameter.** Werkzeuge bekommen Organisation und Projekt als
+`WerkzeugKontext` vom Server; im Schema des Modells kommen sie nicht vor, und `z.strictObject`
+lehnt ein trotzdem mitgeschicktes Feld ab. Das ist C5 („Schutz durch Abwesenheit“) auf einen
+Agenten angewandt.
+
+**Ausgeschaltet heißt: nichts kaputt.** Ohne Key wählt `AiModule` den `DisabledLlmClient`; die
+Routen antworten 503, sonst ändert sich nichts. Das ist C6 („Secure by default“).
+
+**Neuer Code für den Assistenten** – ein weiteres Werkzeug – gehört nach
+`assistant/werkzeuge/` und wird mit `definiereWerkzeug()` gebaut, damit die Prüfung der Eingabe
+nicht vergessen werden kann. Ein zweiter Anbieter gehört als weitere Klasse hinter `LlmClient`
+nach `ai/`.
 
 ## Durchgespielt: `PATCH /organizations/o1/projects/p1/tasks/t1/move`
 

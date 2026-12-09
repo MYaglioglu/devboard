@@ -246,6 +246,21 @@ Die zwei Regeln, auf die sich alles zurückführen lässt:
   - leere / zu lange Frage → 400
   - **nichts** in `tasks` gespeichert
 - Mutationsprobe (wie in `12_TESTING.md`): Mandantenfilter im Werkzeug entfernen → Test muss rot werden.
+- **Beim Bau geändert (09.12.2026):**
+  - Fremde Organisation → **404**, nicht 403: So antwortet der globale `MitgliedschaftsGuard` seit
+    Sprint 2, damit nicht verraten wird, ob es die Organisation gibt.
+  - Eigenes Modul `src/assistant/` neben `src/ai/`; Namen im Code deutsch (`pruefeGrenzen`,
+    `bucheVerbrauch`, `beantworte`).
+  - Werkzeugschema als **`z.strictObject`**: `z.object` entfernte ein mitgeschicktes `organizationId`
+    still, statt es abzulehnen – gefunden von einem Test.
+  - Zusätzlicher Test **am Service vorbei** für die zweite Verteidigungslinie (`organizationId` im
+    Werkzeugfilter); ohne ihn wurde in der Mutationsprobe kein Test rot.
+  - Tage in **Europe/Berlin** (`kalendertag.ts`, eine Stelle), passend zum Datum im Prompt – bis die
+    Zeitzonen-ADR aus K.6 entscheidet.
+  - Die Uhr der Schleife ist ein Provider (`ASSISTENT_UHR`); Tests stellen die Zeit her.
+  - Der Status hängt nur an der Organisation; das Projekt im Pfad wird dort nicht geprüft.
+  - Zeitüberschreitung eines einzelnen Aufrufs bucht als `TIMEOUT`, andere Anbieterfehler als
+    `ERROR`; eine fehlgeschlagene Buchung wird protokolliert, nicht geworfen.
 
 ## Scheibe 4 – Vorschlags-Werkzeug und Oberfläche
 

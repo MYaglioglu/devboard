@@ -204,6 +204,27 @@ global. Deshalb bucht jeder Lauf in ein zufälliges Jahr zwischen 3000 und 9000 
 einen eigenen Monat; `jetzt` wird ausdrücklich übergeben. Was die globale Zählung sieht, hat genau
 dieser Test angelegt – die Isolation ist **hergestellt**, nicht erhofft.
 
+Board-Assistent, Agent-Schleife (09.12.2026):
+
+| Entfernt | Vorhergesagt | Rot geworden |
+|---|---|---|
+| `projectId` im Filter von `aufgabenSuchen` | 2 E2E: „nur dieses Projekt“, „nichts bei falschem Paar“ | **genau diese 2** |
+| `organizationId` im Filter von `aufgabenSuchen` | 1 E2E: „nichts bei falschem Paar“ | **genau dieser** |
+| `organizationId` in der Projektprüfung des Service | 1 E2E: 404 für das Projekt einer fremden Organisation | **genau dieser** |
+| `z.strictObject` → `z.object` im Werkzeugschema | 1 E2E: mitgeschickte Organisation wird abgelehnt | **genau dieser** |
+
+Die zweite Zeile hätte es ohne einen eigens dafür geschriebenen Test **nicht** gegeben: Über HTTP
+lässt sich ein Werkzeugaufruf mit falschem Paar aus Organisation und Projekt gar nicht herstellen,
+weil der Service vorher prüft. Ohne `organizationId` im Werkzeug wäre also kein Test rot geworden –
+`projectId` allein grenzt schon ein. Der Test ruft das Werkzeug deshalb **am Service vorbei** auf,
+mit Gegenprobe – nach dem Muster der Fremdschlüssel-Tests aus ADR-021. Die vierte Zeile geht auf
+einen Befund beim Bau zurück: `z.object` entfernt unbekannte Felder still, statt sie abzulehnen.
+
+Die Suite `test/assistent.e2e-spec.ts` stellt Modell und Uhr selbst: Ein umschaltbarer
+`FakeLlmClient` spielt je Test ein Drehbuch ab, und die Uhr rückt nach jedem Modellaufruf um eine
+vorgegebene Dauer vor. Die Gesamtfrist von 45 Sekunden wird so in Millisekunden geprüft – und sicher
+statt wahrscheinlich.
+
 ### Die Probe, die den Test überführt hat – nicht den Code
 
 Der Idempotenz-Test schickte in seiner ersten Fassung **fünf** Anfragen ohne `await` dazwischen. Er

@@ -399,8 +399,17 @@ Auslöser gibt.
 
 **Selbst geschrieben oder Tool-Runner?** Das SDK hat einen Tool-Runner, der die Schleife übernimmt.
 DevBoard schreibt sie selbst: Der Runner ist im TypeScript-SDK noch Beta, und Frist, Buchung und
-Grenzen stehen so sichtbar an einer Stelle. Es sind rund vierzig Zeilen – und es ist genau der Code,
-den man an einem Agenten erklären können muss.
+Grenzen stehen so sichtbar an einer Stelle. Die Methode `schleife()` hat 59 Zeilen ohne Kommentare
+(gezählt am 09.12.2026; geplant waren „rund vierzig“) – und es ist genau der Code, den man an einem
+Agenten erklären können muss.
+
+**Gebaut in Scheibe 3** (`backend/src/assistant/board-assistant.service.ts`). Die drei Bremsen sind
+getestet, ohne zu warten: Die Uhr der Schleife ist ein austauschbarer Provider, und im Test rückt sie
+nach jedem Modellaufruf um eine vorgegebene Dauer vor. So zeigt ein Test, dass der zweite Aufruf nur
+noch die **Restzeit** bekommt (10 statt 15 Sekunden) und der dritte gar nicht mehr stattfindet (504).
+Gebucht wird im `finally` – auch bei Abbruch, mit dem bis dahin Verbrauchten. Schlägt ausgerechnet
+die Buchung fehl, wird das protokolliert, aber nicht geworfen: Sonst ersetzte ihr Fehler den
+eigentlichen, und der Nutzer sähe „Interner Serverfehler“ statt „zu umfangreich“.
 
 
 ### In deinen Worten
@@ -595,6 +604,19 @@ bekommt, kann es weder weitergeben noch falsch verwenden.
 **Lesen selbst, schreiben mit Bestätigung.** `aufgabeVorschlagen` speichert nichts. Es hängt einen
 Vorschlag an die Antwort, und die Oberfläche zeigt eine Karte mit „Übernehmen". Gespeichert wird über
 den bestehenden `POST .../tasks` – mit allen Prüfungen, die es dort schon gibt.
+
+**Gebaut in Scheibe 3** (`aufgabenSuchen`; `aufgabeVorschlagen` folgt in Scheibe 4). Beim Bau hat ein
+Test eine Lücke gezeigt, die das Nachdenken übersehen hatte: `z.object` **entfernt** unbekannte
+Felder still, statt sie abzulehnen. Ein vom Modell mitgeschicktes `organizationId` wäre zwar
+wirkungslos gewesen – gelesen wird es nie –, aber das Modell hätte nie erfahren, dass es so etwas
+nicht gibt. Jetzt ist das Schema `z.strictObject`, und die eigene Prüfung sagt dasselbe wie
+`additionalProperties: false` beim Anbieter.
+
+Und eine zweite: Entfernt man `organizationId` aus dem Werkzeugfilter, wird über HTTP **kein** Test
+rot, weil `projectId` allein schon eingrenzt und der Service vorher prüft, dass das Projekt zur
+Organisation gehört. Der Organisationsfilter ist also die zweite Verteidigungslinie – und war
+unbewacht. Ein eigener Test ruft das Werkzeug deshalb **am Service vorbei** mit einem falschen Paar
+auf. Vier Mutationsproben, jede rot an der vorhergesagten Stelle, stehen in `12_TESTING.md`.
 
 
 ### In deinen Worten
@@ -879,28 +901,28 @@ POST /organizations/:orgId/projects/:projectId/assistant   { frage }
   |
   |-- ThrottlerGuard            strengere Grenze per @Throttle (pro IP)
   |-- AccessTokenGuard          angemeldet?
-  |-- MitgliedschaftsGuard      Mitglied dieser Organisation?       -> 403
+  |-- MitgliedschaftsGuard      Mitglied dieser Organisation?       -> 404
   |-- ZodValidationPipe         frage: trim, 3..1000 Zeichen        -> 400
   v
 BoardAssistantService
   |-- llm.isEnabled()?                                              -> 503
   |-- Projekt gehoert zur Organisation, nicht archiviert? (WHERE)   -> 404
-  |-- aiUsage.assertWithinLimit(org)    global / Demo / Org         -> 429
+  |-- verbrauch.pruefeGrenzen(org)      global / Demo / Org         -> 429
   |
   |-- Schleife, hoechstens 5 Schritte, Frist 45 s:
   |     llm.step(...)
   |       tool_use  -> Zod pruefen -> Werkzeug mit orgId/projectId VOM SERVER
   |                    aufgabenSuchen:     liest, max. 20 Treffer, keine IDs
-  |                    aufgabeVorschlagen: speichert NICHT, haengt Vorschlag an
+  |                    aufgabeVorschlagen: speichert NICHT, haengt Vorschlag an (Scheibe 4)
   |                    Fehler -> is_error zurueck ans Modell
   |       end_turn  -> fertig
   |       max_tokens / refusal                                       -> 422
   |     Schrittgrenze                                                -> 422
   |     Frist                                                        -> 504
   |
-  |-- finally: aiUsage.record(Summen, Schritte, Ergebnis)
+  |-- finally: verbrauch.bucheVerbrauch(Summen, Schritte, Ergebnis)
   v
-200 { antwort, vorschlaege[] }
+200 { antwort }                      (ab Scheibe 4: { antwort, vorschlaege[] })
   |
   v
 Antwort anzeigen, Vorschlagskarten mit "Uebernehmen"
@@ -909,6 +931,10 @@ Mensch klickt -> Anlegen-Dialog vorausgefuellt -> "Anlegen" -> bestehender POST 
 
 Der letzte Pfeil ist die Architekturentscheidung: **Der Assistent schreibt keine Aufgabe.** Ein Test
 sichert genau das ab – nach jeder Frage ist die Tabelle `tasks` unverändert.
+
+Bis zur `BoardAssistantService`-Zeile ist der Weg seit Scheibe 3 **gebaut** und über HTTP getestet;
+gestartet wurde auch das gebaute Backend ohne Key – es antwortet mit dem echten Aus-Client 503. Die
+Oberfläche und die Vorschläge (die letzten drei Zeilen) folgen in Scheibe 4.
 
 
 ### In deinen Worten
@@ -933,12 +959,12 @@ Zuordnung zu den Anforderungen, die in Stellen für „AI Fullstack" typischerwe
 
 | Anforderung | In DevBoard | Status |
 |---|---|---|
-| LLM-API in ein Produkt integrieren | Board-Assistent | Client gebaut (Scheibe 1); Endpoint geplant (3–4) |
-| Tool-Calling | `aufgabenSuchen`, `aufgabeVorschlagen`, `strict` + Zod-Prüfung | geplant (Scheibe 3, 4) |
-| Multi-Step-Agent | eigene Schleife, Schrittgrenze, Frist, Fehler zurück ans Modell | geplant (Scheibe 3) |
-| RAG | Nachschlagen per Stichwortsuche vor der Antwort | geplant; **Vektorsuche nicht gebaut** |
+| LLM-API in ein Produkt integrieren | Board-Assistent | Client und Endpoint gebaut (Scheibe 1, 3); Oberfläche geplant (4) |
+| Tool-Calling | `aufgabenSuchen`, `aufgabeVorschlagen`, `strict` + Zod-Prüfung | `aufgabenSuchen` gebaut (Scheibe 3); `aufgabeVorschlagen` geplant (4) |
+| Multi-Step-Agent | eigene Schleife, Schrittgrenze, Frist, Fehler zurück ans Modell | gebaut (Scheibe 3) |
+| RAG | Nachschlagen per Stichwortsuche vor der Antwort | Stichwortsuche gebaut (Scheibe 3); **Vektorsuche nicht gebaut** |
 | LLM-Gateway | `LlmClient`-Vertrag, Verlauf im Client | gebaut (Scheibe 1), **ein** Anbieter |
-| Multi-Tenant | Mandant in jedem Werkzeug vom Server, Test und Mutationsprobe | geplant (Scheibe 3) |
+| Multi-Tenant | Mandant in jedem Werkzeug vom Server, Test und Mutationsprobe | gebaut (Scheibe 3), vier Mutationsproben |
 | Token-Metering | Buchung je Frage, drei Grenzen | gebaut (Scheibe 2); benutzt ab dem Endpoint (Scheibe 3) |
 | Datenhoheit, EU | Datenminimierung, im ADR offen benannt | geplant; **EU-Routing nicht gebaut** |
 | SSO | – | **nicht gebaut** |
@@ -1143,6 +1169,20 @@ Besprechung kommen die Fragen nach `07_INTERVIEW_NOTES.md` und werden hier gestr
    *Nachlesen:* L9; die getrennten Spalten `inputTokens` und `outputTokens` und der Kommentar zur
    Token-Summe in `pruefeGrenzen()`.
 
+### Scheibe 3 – die Agent-Schleife
+
+1. Warum steht `organizationId` im Filter von `aufgabenSuchen`, obwohl `projectId` allein schon
+   eindeutig eingrenzt – und warum brauchte es dafür einen Test, der **am Service vorbei** geht?
+   *Nachlesen:* L8; `backend/src/assistant/werkzeuge/aufgaben-suchen.ts`,
+   `test/assistent.e2e-spec.ts` („liefert nichts, wenn Projekt und Organisation nicht
+   zusammenpassen“).
+2. *(Verworfene Alternative)* Die Gesamtfrist hätte man auch mit `jest.useFakeTimers()` oder einfach
+   mit echtem Warten testen können. Warum ist die Uhr stattdessen ein eigener Provider?
+   *Nachlesen:* L5; `ASSISTENT_UHR` in `board-assistant.service.ts`.
+3. *(Brücke zum Produkt)* Eine Agent-Plattform bietet Kunden **eigene** Werkzeuge an. Was aus dieser
+   Schleife würdest du dort genauso bauen, und was müsste sich ändern?
+   *Nachlesen:* L5, L8; `definiereWerkzeug()` in `backend/src/assistant/werkzeug.ts`.
+
 ### Antworten zu Scheibe 1
 
 **1. Verlauf im Client.** Weil der Verlauf Teile enthält, die nur der Anbieter versteht und die
@@ -1229,3 +1269,45 @@ angehen:
 
 Die getrennten Spalten `inputTokens` und `outputTokens` sind dafür schon die richtige Grundlage – die
 Grenze zählt sie zusammen, die Zeilen halten sie auseinander.
+
+### Antworten zu Scheibe 3
+
+**1. Warum zwei Filter, und warum der Test am Service vorbei.** `projectId` grenzt tatsächlich schon
+ein – heute. `organizationId` ist die zweite Verteidigungslinie für den Tag, an dem ein künftiger
+Aufruf das Werkzeug mit einem Projekt bestückt, das nicht geprüft wurde: ein zweites Werkzeug, ein
+nächtlicher Job, ein Fehler beim Umbau. Seit ADR-021 liegt der Mandant auf `tasks` selbst, die
+Bedingung kostet also nichts. Der Test musste am Service vorbei, weil sich der Fall über HTTP gar
+nicht herstellen lässt – der Service prüft das Projekt vorher. Ohne diesen Test wurde in der
+Mutationsprobe **kein** Test rot, wenn man `organizationId` aus dem Filter entfernte. Ein Schutz,
+dessen Fehlen niemand bemerkt, ist kein Schutz, sondern eine Annahme. Zum Test gehört die
+Gegenprobe mit passendem Paar; sonst wäre er auch grün, wenn das Werkzeug aus einem ganz anderen
+Grund nie etwas findet.
+
+**2. Warum eine eigene Uhr.** Echtes Warten hieße 45 Sekunden je Test, und selbst dann hinge das
+Ergebnis davon ab, wie schnell die Maschine gerade ist – der Test prüfte die Frist nur
+**wahrscheinlich**. `jest.useFakeTimers()` ersetzt Timer und `Date.now()` im ganzen Prozess, auch in
+Prisma, im HTTP-Server und in supertest; in einem E2E-Test gegen eine echte Datenbank ist das ein
+Spiel mit Nebenwirkungen, deren Ursache man lange sucht. Die eigene Uhr betrifft genau eine Stelle:
+Der Test stellt sie und lässt sie nach jedem Modellaufruf um eine feste Dauer vorrücken. Damit ist
+sogar prüfbar, dass der zweite Aufruf nur noch die Restzeit bekommt (10 statt 15 Sekunden) – das wäre
+mit echtem Warten kaum zu sehen. Dasselbe Muster wie `jetzt` als Parameter im `DemoService`, und
+dieselbe Lehre wie in Sprint 2, 3 und 4: **Einen Grenzfall, der von einer Uhr abhängt, stellt der
+Test her, statt ihn abzuwarten.**
+
+**3. Eigene Werkzeuge von Kunden.** *(Nicht gebaut – so würde ich es angehen.)* Genauso bleiben würden:
+die Schleife mit ihren drei Bremsen (Schritte, Zeit, Tokens), die Prüfung **jeder** Eingabe an einer
+Stelle (`definiereWerkzeug`), Werkzeugfehler als `is_error` zurück ans Modell, die Buchung im
+`finally` und vor allem der Kontext vom Server: Mandant und Nutzer kommen nie aus der Eingabe des
+Modells. Ändern müsste sich:
+
+- **Wo ein Werkzeug läuft.** Ein Kundenwerkzeug ist fremder Code oder ein fremder Endpunkt – also
+  ein Aufruf über das Netz mit eigener Frist, oder eine Sandbox. Nicht im eigenen Prozess.
+- **Wer was darf.** Bei DevBoard gilt: lesen selbst, schreiben nur mit Bestätigung. Eine Plattform
+  braucht das als Einstellung **je Werkzeug** – lesend, schreibend mit Freigabe, schreibend ohne –,
+  und sie muss die Freigabe in der Oberfläche einholen können.
+- **Woher die Rechte kommen.** Das Werkzeug muss mit den Rechten des **fragenden Nutzers** laufen,
+  nicht mit denen des Dienstes; sonst wird der Agent zum Umweg an der Rechteprüfung vorbei.
+- **Prompt-Injection wird ernster.** Sobald ein Werkzeug schreibt oder fremde Inhalte liest, trägt
+  „Werkzeuge können nur lesen“ die Sicherheit nicht mehr. ADR-022 sagt selbst: Dann braucht die
+  Entscheidung eine Nachfolgerin.
+- **Messung je Werkzeug.** Dauer, Fehlerquote und Kosten je Werkzeug und Kunde, nicht nur je Frage.
