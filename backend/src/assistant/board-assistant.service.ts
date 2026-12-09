@@ -19,7 +19,10 @@ import type { Env } from '../config/env.schema';
 import { AiUsageOutcome } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
 import { nutzerNachricht, SYSTEM_PROMPT } from './board-assistant.prompt';
-import type { Werkzeug, WerkzeugKontext } from './werkzeug';
+import { kalendertag } from './kalendertag';
+import { MAX_VORSCHLAEGE, type Vorschlag } from './vorschlag';
+import type { Werkzeug, WerkzeugErgebnis, WerkzeugKontext } from './werkzeug';
+import { aufgabeVorschlagen } from './werkzeuge/aufgabe-vorschlagen';
 import { aufgabenSuchen } from './werkzeuge/aufgaben-suchen';
 
 /**
@@ -44,6 +47,8 @@ export interface AssistentAnfrage {
 
 export interface AssistentAntwort {
   antwort: string;
+  /** Aufgaben zum Anlegen per Klick - gespeichert ist keine davon. */
+  vorschlaege: Vorschlag[];
 }
 
 export interface AssistentStatus {
@@ -58,6 +63,7 @@ interface Protokoll {
   outputTokens: number;
   ergebnis: AiUsageOutcome;
   werkzeuge: string[];
+  vorschlaege: number;
 }
 
 /**
@@ -89,7 +95,7 @@ export class BoardAssistantService {
     @Inject(ASSISTENT_UHR) private readonly uhr: Uhr,
     config: ConfigService<Env, true>,
   ) {
-    this.werkzeuge = [aufgabenSuchen(prisma)];
+    this.werkzeuge = [aufgabenSuchen(prisma), aufgabeVorschlagen(prisma)];
     this.modell = config.get('AI_MODEL', { infer: true });
     this.maxSchritte = config.get('AI_MAX_STEPS', { infer: true });
     this.timeoutJeAufruf = config.get('AI_TIMEOUT_MS', { infer: true });
@@ -138,6 +144,7 @@ export class BoardAssistantService {
     const kontext: WerkzeugKontext = {
       organizationId: anfrage.organizationId,
       projectId: anfrage.projectId,
+      heute: kalendertag(new Date(beginn)),
     };
     const protokoll: Protokoll = {
       schritte: 0,
@@ -148,6 +155,7 @@ export class BoardAssistantService {
       // jeder Ausgang daran denken muss.
       ergebnis: AiUsageOutcome.ERROR,
       werkzeuge: [],
+      vorschlaege: 0,
     };
 
     try {
@@ -172,6 +180,8 @@ export class BoardAssistantService {
     const gespraech = this.llm.startConversation(
       nutzerNachricht(frage, new Date(beginn)),
     );
+    // Lebt nur fuer diese eine Frage - keine Gespraechshistorie (ADR-022).
+    const vorschlaege: Vorschlag[] = [];
 
     for (let schritt = 1; schritt <= this.maxSchritte; schritt += 1) {
       // Die Restzeit VOR jedem Schritt. Ohne Gesamtfrist waeren 5 Schritte
@@ -199,7 +209,7 @@ export class BoardAssistantService {
       switch (result.kind) {
         case 'final':
           protokoll.ergebnis = AiUsageOutcome.OK;
-          return { antwort: result.text };
+          return { antwort: result.text, vorschlaege };
 
         // Kein fachlicher Wiederholungsversuch (ADR-022, Punkt 10): Dieselbe
         // Anfrage endet erneut genauso und kostet nur noch einmal.
@@ -218,7 +228,27 @@ export class BoardAssistantService {
           const ergebnisse: LlmToolResult[] = [];
           for (const aufruf of result.calls) {
             protokoll.werkzeuge.push(aufruf.name);
-            ergebnisse.push(await this.fuehreAus(aufruf, kontext));
+            const { ergebnis, vorschlag } = await this.fuehreAus(
+              aufruf,
+              kontext,
+            );
+            if (!vorschlag) {
+              ergebnisse.push(ergebnis);
+            } else if (vorschlaege.length < MAX_VORSCHLAEGE) {
+              vorschlaege.push(vorschlag);
+              protokoll.vorschlaege = vorschlaege.length;
+              ergebnisse.push(ergebnis);
+            } else {
+              // Die Grenze zaehlt der SERVICE, nicht das Werkzeug: Nur er
+              // sieht alle Aufrufe einer Frage. Das Modell erfaehrt es als
+              // Fehler - sonst behauptete es in der Antwort einen vierten
+              // Vorschlag, den niemand sieht.
+              ergebnisse.push({
+                id: aufruf.id,
+                content: `Höchstens ${MAX_VORSCHLAEGE} Vorschläge je Frage; dieser wurde nicht angezeigt.`,
+                isError: true,
+              });
+            }
           }
           // Alle Ergebnisse eines Schritts auf einmal: Die API erwartet sie in
           // EINER Nachricht (Scheibe 1, AnthropicConversation).
@@ -279,17 +309,19 @@ export class BoardAssistantService {
   private async fuehreAus(
     aufruf: { id: string; name: string; input: unknown },
     kontext: WerkzeugKontext,
-  ): Promise<LlmToolResult> {
+  ): Promise<WerkzeugErgebnis> {
     const werkzeug = this.werkzeuge.find(
       (w) => w.definition.name === aufruf.name,
     );
     if (!werkzeug) {
       return {
-        id: aufruf.id,
-        content: `Unbekanntes Werkzeug: ${aufruf.name}. Verfügbar: ${this.werkzeuge
-          .map((w) => w.definition.name)
-          .join(', ')}.`,
-        isError: true,
+        ergebnis: {
+          id: aufruf.id,
+          content: `Unbekanntes Werkzeug: ${aufruf.name}. Verfügbar: ${this.werkzeuge
+            .map((w) => w.definition.name)
+            .join(', ')}.`,
+          isError: true,
+        },
       };
     }
     return werkzeug.fuehreAus(aufruf, kontext);
@@ -308,7 +340,7 @@ export class BoardAssistantService {
     this.logger.log(
       `Frage beantwortet: ergebnis=${protokoll.ergebnis} schritte=${protokoll.schritte} ` +
         `tokens=${protokoll.inputTokens}/${protokoll.outputTokens} dauerMs=${dauerMs} ` +
-        `werkzeuge=[${protokoll.werkzeuge.join(',')}]`,
+        `werkzeuge=[${protokoll.werkzeuge.join(',')}] vorschlaege=${protokoll.vorschlaege}`,
     );
 
     try {

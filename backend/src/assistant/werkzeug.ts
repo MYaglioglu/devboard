@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 
 import type { LlmTool, LlmToolCall, LlmToolResult } from '../ai/llm-client';
+import type { Vorschlag } from './vorschlag';
 
 /**
  * Was ein Werkzeug ueber die Anfrage weiss - und zwar NUR vom Server.
@@ -19,6 +20,31 @@ import type { LlmTool, LlmToolCall, LlmToolResult } from '../ai/llm-client';
 export interface WerkzeugKontext {
   organizationId: string;
   projectId: string;
+  /**
+   * Der heutige Tag (JJJJ-MM-TT, Europe/Berlin) aus der Uhr der Schleife.
+   * Auch "heute" bestimmt der Server: Das Modell kennt das Datum nur, weil es
+   * in der Nutzer-Nachricht steht - und koennte sich verrechnen.
+   */
+  heute: string;
+}
+
+/**
+ * Was ein Werkzeug liefert - an ZWEI Empfaenger.
+ *
+ * `inhalt` geht ans Modell. `vorschlag` geht am Modell vorbei an den Nutzer
+ * (Scheibe 4). Die Alternative waere ein Sammel-Callback im Kontext: Das
+ * Werkzeug riefe `kontext.merke(vorschlag)` auf - ein Seiteneffekt, den man
+ * der Signatur nicht ansieht. So steht im Rueckgabetyp, was herauskommt.
+ */
+export interface WerkzeugAusgabe {
+  inhalt: string;
+  vorschlag?: Vorschlag;
+}
+
+/** Ergebnis eines Aufrufs: was ans Modell geht, und was an den Nutzer. */
+export interface WerkzeugErgebnis {
+  ergebnis: LlmToolResult;
+  vorschlag?: Vorschlag;
 }
 
 /** Ein Werkzeug, fertig zum Ausfuehren durch die Schleife. */
@@ -32,7 +58,7 @@ export interface Werkzeug {
   fuehreAus(
     aufruf: LlmToolCall,
     kontext: WerkzeugKontext,
-  ): Promise<LlmToolResult>;
+  ): Promise<WerkzeugErgebnis>;
 }
 
 /**
@@ -59,7 +85,7 @@ export function definiereWerkzeug<S extends z.ZodType>(angaben: {
   ausfuehren: (
     eingabe: z.infer<S>,
     kontext: WerkzeugKontext,
-  ) => Promise<string>;
+  ) => Promise<WerkzeugAusgabe>;
 }): Werkzeug {
   return {
     definition: {
@@ -78,14 +104,20 @@ export function definiereWerkzeug<S extends z.ZodType>(angaben: {
           .map((p) => `${p.path.join('.') || '(Eingabe)'}: ${p.message}`)
           .join('; ');
         return {
-          id: aufruf.id,
-          content: `Ungültige Eingabe für ${angaben.name}: ${probleme}`,
-          isError: true,
+          ergebnis: {
+            id: aufruf.id,
+            content: `Ungültige Eingabe für ${angaben.name}: ${probleme}`,
+            isError: true,
+          },
         };
       }
+      const { inhalt, vorschlag } = await angaben.ausfuehren(
+        geprueft.data,
+        kontext,
+      );
       return {
-        id: aufruf.id,
-        content: await angaben.ausfuehren(geprueft.data, kontext),
+        ergebnis: { id: aufruf.id, content: inhalt },
+        ...(vorschlag && { vorschlag }),
       };
     },
   };

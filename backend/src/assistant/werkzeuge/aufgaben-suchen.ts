@@ -171,10 +171,12 @@ export function aufgabenSuchen(prisma: PrismaService): Werkzeug {
       // naechste Absatz einer Anweisung (indirekte Prompt-Injection,
       // ADR-022, Punkt 9). Ein sicherer Schutz ist das nicht - getragen wird
       // die Sicherheit davon, dass dieses Werkzeug nur lesen kann.
-      return JSON.stringify({
-        treffer,
-        weitereTreffer: zeilen.length > MAX_TREFFER,
-      });
+      return {
+        inhalt: JSON.stringify({
+          treffer,
+          weitereTreffer: zeilen.length > MAX_TREFFER,
+        }),
+      };
     },
   });
 }
