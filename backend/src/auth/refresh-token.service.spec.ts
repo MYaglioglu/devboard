@@ -17,6 +17,28 @@ interface TokenZeile {
 
 const hashe = (t: string) => createHash('sha256').update(t).digest('hex');
 
+/**
+ * Liefert den Fehler eines Promise - und laesst den Test scheitern, wenn es
+ * keinen gibt.
+ *
+ * WARUM nicht einfach `.catch((e: Error) => e)`: Dann ist das Ergebnis
+ * "Fehler ODER Erfolgswert". Laeuft der Aufruf versehentlich durch, ist
+ * `.message` auf beiden Seiten `undefined` - und
+ * `expect(undefined).toBe(undefined)` ist gruen. Der Test bewacht dann
+ * nichts mehr. Der Typfehler, den `tsc` dazu meldete, war also ein echter
+ * Hinweis, kein Formalismus.
+ *
+ * Alternative waere `await expect(p).rejects.toThrow(...)`. Das passt aber
+ * nicht, wenn zwei Fehler MITEINANDER verglichen werden sollen.
+ */
+const fehlerVon = (versprechen: Promise<unknown>): Promise<Error> =>
+  versprechen.then(
+    () => {
+      throw new Error('Erwartet war ein Fehler, der Aufruf lief aber durch.');
+    },
+    (e: Error) => e,
+  );
+
 describe('RefreshTokenService', () => {
   let service: RefreshTokenService;
 
@@ -214,16 +236,12 @@ describe('RefreshTokenService', () => {
 
       it('meldet Wiederverwendung und unbekannten Token identisch', async () => {
         findUnique.mockResolvedValue(null);
-        const unbekannt = await service
-          .rotiere('roher-token')
-          .catch((e: Error) => e);
+        const unbekannt = await fehlerVon(service.rotiere('roher-token'));
 
         findUnique.mockResolvedValue(
           gueltigeZeile({ revokedAt: new Date(Date.now() - 5000) }),
         );
-        const wiederverwendet = await service
-          .rotiere('roher-token')
-          .catch((e: Error) => e);
+        const wiederverwendet = await fehlerVon(service.rotiere('roher-token'));
 
         // Ein Angreifer soll nicht erkennen koennen, ob sein Token einmal
         // gueltig war.
