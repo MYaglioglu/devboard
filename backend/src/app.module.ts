@@ -6,6 +6,7 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 
 import { ActivitiesModule } from './activities/activities.module';
+import { AssistantModule } from './assistant/assistant.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { AuthModule } from './auth/auth.module';
 import { AccessTokenGuard } from './auth/guards/access-token.guard';
@@ -93,6 +94,9 @@ import type { Env } from './config/env.schema';
     ActivitiesModule,
     DashboardModule,
     WebhooksModule,
+    // Board-Assistent (ADR-022). Ohne ANTHROPIC_API_KEY startet er im
+    // Aus-Zustand: Die Routen antworten 503, sonst aendert sich nichts.
+    AssistantModule,
   ],
   providers: [
     // ========================================================================
