@@ -138,8 +138,12 @@ export function useTerminAnlegen(orgId: string | undefined) {
     }: {
       projektId: string;
       title: string;
-      /** ISO-Zeitpunkt. Die Umrechnung aus der Ortszeit passiert im Dialog. */
-      dueDate: string;
+      description?: string;
+      /**
+       * ISO-Zeitpunkt. Die Umrechnung aus der Ortszeit passiert im Dialog.
+       * Fehlt nur bei einem uebernommenen Vorschlag ohne Termin.
+       */
+      dueDate?: string;
       /**
        * Die NUTZER-ID, nicht die der Mitgliedschaft - so verlangt es die API.
        * Warum, steht ausfuehrlich in `create-task.dto.ts`: Die interne
