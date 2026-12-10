@@ -1220,6 +1220,17 @@ Besprechung kommen die Fragen nach `07_INTERVIEW_NOTES.md` und werden hier gestr
    sich Fettschrift und Listen. Wie baust du das, ohne eine Lücke aufzumachen?
    *Nachlesen:* L10; `board-assistent.tsx` (Kommentar an der Antwort).
 
+### Nach Scheibe 4b – die doppelt angelegte Aufgabe
+
+1. Die Karte sollte nach dem Anlegen „Angelegt ✓“ zeigen. Warum reicht es nicht, das beim Schließen
+   des Dialogs zu setzen?
+   *Nachlesen:* `beimAngelegt` in `frontend/src/components/termin-dialog.tsx`.
+2. *(Verworfene Alternative)* Warum merkt sich die Seite angelegte Vorschläge als `Set` von Objekten
+   und nicht als Liste von Indizes?
+   *Nachlesen:* Projektseite, Zustand `angelegt`; `18_FRONTEND.md`, „Der Board-Assistent“.
+3. Eine Mutationsprobe blieb grün, und trotzdem ist die Stelle geschützt. Wodurch?
+   *Nachlesen:* `12_TESTING.md`, Tabelle „angelegte Vorschläge“.
+
 ### Antworten zu Scheibe 1
 
 **1. Verlauf im Client.** Weil der Verlauf Teile enthält, die nur der Anbieter versteht und die
@@ -1406,3 +1417,31 @@ einem Renderer anzeigen, der **in React-Elemente** übersetzt und rohes HTML abs
 `react-markdown` ohne `rehype-raw`), Links nur mit erlaubten Schemata (`https:`) und mit
 `rel="noopener noreferrer"`. Und eine Positivliste der Elemente: Fett, Listen, Code – keine Bilder,
 denn ein Bild ist ein Netzwerkaufruf an eine Adresse, die das Modell bestimmt hat.
+
+### Antworten nach Scheibe 4b – die doppelt angelegte Aufgabe
+
+**1. Schließen ist nicht Anlegen.** Der Dialog schließt in drei Fällen: nach einem erfolgreichen
+Anlegen, beim Abbrechen und – je nach Bedienung – nach einem Fehler. `beimSchliessen` läuft in allen
+dreien und weiß nicht, welcher es war. Hätte die Seite dort markiert, stünde nach „Abbrechen“ ein
+„Angelegt ✓“ auf einer Aufgabe, die es nicht gibt – der umgekehrte Fehler zum ursprünglichen. Deshalb
+ein eigenes Ereignis `beimAngelegt`, das nur **nach** dem erfolgreichen `mutateAsync` aufgerufen wird.
+Zwei Tests halten beide Seiten fest: Ein gescheitertes Anlegen meldet nichts, ein Abbrechen meldet
+nichts. Gefunden wurde der Fehler übrigens nicht von einem Test, sondern beim Ausprobieren in
+Produktion – die 4b-Tests prüften, **dass** man anlegen kann, nicht, was die Karte danach anbietet.
+
+**2. Objekte statt Indizes.** Vorschläge haben keine ID, sie existieren ja noch nicht. Ein Index
+wäre die naheliegende Wahl, hat aber einen Haken: Nach der nächsten Frage heißt der erste Vorschlag
+wieder „0“ – und wäre sofort als angelegt markiert, ohne dass jemand ihn angelegt hat. Man müsste die
+Liste bei jeder neuen Frage von Hand leeren und dürfte das nie vergessen. Jede Antwort bringt aber
+**neue Objekte** mit; ein Set, das Objekte nach Identität vergleicht, erkennt einen neuen Vorschlag
+also von selbst als neu – auch wenn er genauso heißt wie der alte. Ein Test stellt genau diesen Fall
+her: gleicher Inhalt, neues Objekt, nicht markiert.
+
+**3. Der Typ bewacht, was der Test nicht sieht.** Die Probe ersetzte `new Set(alt).add(…)` durch
+`alt.add(…)` – den Zustand verändern statt ersetzen, ein klassischer React-Fehler: Die Referenz
+bleibt gleich, React sieht keine Änderung und rendert nicht. Der Test blieb trotzdem grün, weil der
+Dialog direkt danach schließt und dieses zweite Rendern das veränderte Set zufällig richtig anzeigt.
+Geschützt ist die Stelle durch den Typ: Der Zustand ist ein `ReadonlySet`, und der hat kein `add`.
+`tsc` lehnt die Änderung ab, und der Typecheck läuft in der CI. Ehrlich ist dabei der Satz: Diese
+Regel bewacht kein Test, sondern der Compiler – und das ist hier die stärkere Wache, weil sie nicht
+von einem zufälligen zweiten Rendern abhängt.
