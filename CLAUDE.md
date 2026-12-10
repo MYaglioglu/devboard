@@ -116,7 +116,7 @@ neu laden.
 ## Stand
 
 **Sprint 0 bis 5 abgeschlossen, 6 und 7 teilweise, Sprint 8 läuft** (Stand 10.12.2026).
-**923 Tests** (319 Backend-Unit, 305 Backend-E2E, 299 Frontend; gezählt am 10.12.2026), CI grün,
+**924 Tests** (320 Backend-Unit, 305 Backend-E2E, 299 Frontend; gezählt am 10.12.2026), CI grün,
 `main` geschützt.
 
 - **Auth** vollständig: Registrierung, Login, Refresh-Rotation mit Wiederverwendungs-Erkennung,
@@ -147,8 +147,10 @@ neu laden.
   selbstgeschriebene Agent-Schleife mit `aufgabenSuchen` (liest) und `aufgabeVorschlagen` (speichert
   **nicht** – Karte, „Übernehmen“, Anlegen-Dialog), Verbrauchszählung je Mandant in `ai_usage`.
   **In Produktion eingeschaltet seit 10.12.2026.** Erste Messung: ≈ 0,08 Cent je Frage; die
-  geschätzten Grenzen waren zu eng und folgen jetzt der Messung (ADR-023). Offen: Scheibe 5 (Messung mit echtem Key,
-  `10_SECURITY.md`, Changelog).
+  geschätzten Grenzen waren zu eng und folgen jetzt der Messung (ADR-023). **Abgeschlossen mit Scheibe 5**
+  (10.12.2026). Ein Fehler kam erst in Produktion ans Licht: Im strikten Modus übersprang das Modell ein
+  optionales Feld – jetzt ist jedes Werkzeugfeld Pflicht und darf `null` sein. Nicht gebaut: Vektorsuche,
+  EU-Routing, Eval.
 - **Das Handbuch ist ein Lernbuch geworden**: zwei Bände aus denselben Quelldateien
   (`DevBoard-Lernbuch.pdf`, 272 Seiten, in Lernreihenfolge · `DevBoard-Referenz.pdf`, 291 Seiten,
   zum Nachschlagen). Neu darin `20_REACT.md` – Grundlagen, Syntax, zwölf typische Fehler, jedes

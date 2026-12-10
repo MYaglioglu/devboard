@@ -8,6 +8,14 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Board-Assistent** (ADR-022, ADR-023), in Produktion seit 10.12.2026: „Frag dein Board“ auf der
+  Projektseite. Eigene Agent-Schleife mit zwei Werkzeugen – `aufgabenSuchen` liest,
+  `aufgabeVorschlagen` erzeugt nur eine Karte, gespeichert wird per Klick über den Anlegen-Dialog.
+  Verbrauch je Mandant in `ai_usage`, drei Grenzen, Notbremse über das Guthaben bei Anthropic.
+- **Nach der ersten Messung** (13 Fragen, rund 0,08 Cent je Frage): Grenzen angehoben (ADR-023);
+  ein Vorschlag lässt sich nicht mehr zweimal anlegen; jedes Werkzeugfeld ist Pflicht und darf
+  `null` sein, weil das Modell im strikten Modus ein optionales Feld übersprang; Kennungen statt
+  Inhalte im Log; gleicher Titel ersetzt statt doppelter Karte; Anrede „du“ im Prompt
 - **Sprint 4 abgeschlossen** – Dashboard und Aktivitäts-Feed, 494 Tests. Ab hier gilt das Projekt
   laut Roadmap als vorzeigbar.
 - **Sprint 4, Scheibe 4.5/4.6:** Dashboard mit Kennzahlen-Kacheln und Aktivitäts-Feed samt
