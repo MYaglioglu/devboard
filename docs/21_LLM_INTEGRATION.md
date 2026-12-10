@@ -1261,6 +1261,18 @@ Besprechung kommen die Fragen nach `07_INTERVIEW_NOTES.md` und werden hier gestr
    Was folgt daraus, wenn man eine Frage billiger machen will?
    *Nachlesen:* „Die erste Messung“ in diesem Kapitel.
 
+### Nach der ersten Messung – zwei Karten ohne Datum
+
+1. Das Modell schrieb „fällig am 20.12.“, die Karte zeigte „Fällig: –“. Wie kann eine Antwort ihrem
+   eigenen Ergebnis widersprechen – und was hat sich deshalb am Werkzeugergebnis geändert?
+   *Nachlesen:* `angezeigt` in `backend/src/assistant/werkzeuge/aufgabe-vorschlagen.ts`.
+2. Fragen und Werkzeugergebnisse kommen bewusst nicht ins Log. Wie findet man dann einen Fehler, der
+   nur in Produktion auftritt?
+   *Nachlesen:* `WerkzeugAusgabe.diagnose` in `werkzeug.ts`; die Logzeile im Service.
+3. *(Verworfene Alternative)* Warum ersetzt ein zweiter Vorschlag mit gleichem Titel den ersten,
+   statt abgewiesen zu werden?
+   *Nachlesen:* Kommentar „GLEICHER TITEL ERSETZT“ in `board-assistant.service.ts`.
+
 ### Antworten zu Scheibe 1
 
 **1. Verlauf im Client.** Weil der Verlauf Teile enthält, die nur der Anbieter versteht und die
@@ -1498,3 +1510,29 @@ Werkzeugbeschreibungen und den ganzen bisherigen Verlauf erneut. Hebel sind also
 (etwa ein Werkzeug, das Suche und Vorschlag in einem Aufruf erlaubt), kürzere Werkzeugergebnisse
 (weniger Felder je Treffer) und Prompt-Caching für den Teil, der sich nie ändert. *(Nicht gebaut –
 Caching lohnt sich erst ab einer Mindestlänge des Prompts; ob unserer sie erreicht, wäre zu messen.)*
+
+### Antworten nach der ersten Messung – zwei Karten ohne Datum
+
+**1. Das Modell kennt seine Eingabe, nicht das Ergebnis.** Das Werkzeug meldete bisher nur
+„angezeigt“. Was auf der Karte tatsächlich stand – ob das Datum durchkam, ob ein Name aufgelöst
+wurde –, sah das Modell nicht. Es fasste also zusammen, was es *gemeint* hatte. Seit dem 10.12.2026
+steht im Ergebnis `angezeigt` mit Titel, Fälligkeit und Zuständigem, **so wie die Karte sie zeigt**.
+Ein Test hält das am schärfsten Fall fest: Bei einem Datum in der Vergangenheit schickt das Modell
+eines, auf der Karte steht keins – und `angezeigt.faelligAm` ist `null`. Die allgemeine Regel: Ein
+Werkzeug sollte dem Modell das **Ergebnis** zurückgeben, nicht eine Quittung über den Auftrag.
+
+**2. Kennungen statt Inhalte.** Die Logzeile nennt je Werkzeugaufruf eine kurze Kennung:
+`aufgabeVorschlagen:ok(datum_fehlt)`, `ok(datum_vergangen)`, `ungueltig(faelligAm)`. Daraus geht
+hervor, *was* passiert ist, nicht *worum* es ging – kein Titel, kein Name, kein Datum. Bei
+ungültiger Eingabe steht nur das Feld im Log, nicht die Meldung von Zod, weil die den abgelehnten
+Wert enthalten kann. Zwei Tests prüfen beides: Die Kennung ist da, der Inhalt nicht. Ehrlich dazu:
+Die Ursache des fehlenden Datums kennen wir **noch nicht** – die Diagnose wird sie beim nächsten
+Versuch in Produktion zeigen. Gebaut wurde zuerst das Werkzeug, um sie zu finden, nicht eine
+geratene Reparatur.
+
+**3. Ersetzen statt abweisen.** Abweisen wäre die einfachere Regel. Aber ein zweiter Aufruf mit
+demselben Titel ist oft eine **Berichtigung**: Das Modell merkt, dass das Datum fehlt, und schickt es
+nach. Würde der zweite Aufruf abgewiesen, bliebe die Karte ohne Datum. So ersetzt die neuere Fassung
+die ältere, das Modell erfährt es im Ergebnis, und der Nutzer sieht eine Karte statt zwei. Gleich
+heißt dabei: ohne Rücksicht auf Groß- und Kleinschreibung und Leerzeichen am Rand – ein Test benutzt
+genau so einen Unterschied, und eine Mutationsprobe zeigt, dass er ihn braucht.

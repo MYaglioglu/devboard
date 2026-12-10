@@ -226,6 +226,19 @@ weil der Service vorher prüft. Ohne `organizationId` im Werkzeug wäre also kei
 mit Gegenprobe – nach dem Muster der Fremdschlüssel-Tests aus ADR-021. Die vierte Zeile geht auf
 einen Befund beim Bau zurück: `z.object` entfernt unbekannte Felder still, statt sie abzulehnen.
 
+Board-Assistent, Diagnose und Dubletten (10.12.2026):
+
+| Entfernt | Vorhergesagt | Rot geworden |
+|---|---|---|
+| `angezeigt.faelligAm` aus der Eingabe statt aus der Karte | 1 E2E: „gestern“ | **genau dieser** |
+| Ersetzen bei gleichem Titel abgeschaltet | 2 E2E: „ersetzt“, „zählt nicht gegen die Grenze“ | **genau diese 2** |
+| Log-Kennung mit Zod-Meldung statt nur dem Feld | 2: Unit „nur das Feld“, E2E „nur das Feld, nicht den Wert“ | **genau diese 2** |
+| Titelvergleich exakt statt ohne Groß-/Kleinschreibung und Rand | 1 E2E: „ersetzt“ (Titel unterscheiden sich darin) | **genau dieser** |
+
+Die Log-Tests prüfen zweierlei: dass die Kennung **da** ist (`ok(datum_fehlt)`), und dass weder der
+Titel noch ein Datum in der Zeile steht. Für das Datum ein Muster (`\d{4}-\d{2}-\d{2}`) statt des
+Suitejahrs – eine Dauer wie `dauerMs=9123` enthielte sonst zufällig dieselben Ziffern.
+
 **Seit ADR-023 lesen beide Suiten die Grenzen aus der Konfiguration**, statt sie abzuschreiben. Mit
 der globalen Grenze von 1.000 statt 100 Fragen lief ein Test zuerst in den Timeout von fünf
 Sekunden: Er legte die Buchungen einzeln in einer Schleife an. Jetzt in einer Anweisung

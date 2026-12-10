@@ -316,6 +316,19 @@ Die zwei Regeln, auf die sich alles zurückführen lässt:
   - **Nach 4b, in Produktion gefunden (10.12.2026):** Eine Karte bot nach dem Anlegen weiter
     „Übernehmen“ an, eine Aufgabe stand doppelt im Board. Jetzt zeigt sie „Angelegt ✓“ ohne Knopf; der
     Dialog meldet dafür nur ein erfolgreiches Anlegen (`beimAngelegt`).
+  - **In Produktion gefunden (10.12.2026), dreimal wiederholbar:** „Leg an: Einladung erneut senden,
+    für Murat, bis 20.12.“ ergab zwei gleiche Karten **ohne** Datum, und die Antwort behauptete ein
+    Datum. „bis morgen“ funktionierte. `ai_usage` zeigt 2 Schritte, beide Aufrufe kamen also im
+    selben Schritt. Gebaut:
+    - **Diagnose ohne Inhalte:** Die Logzeile nennt je Werkzeugaufruf eine Kennung, z. B.
+      `aufgabeVorschlagen:ok(datum_fehlt)` oder `ungueltig(faelligAm)` – nie Titel, Namen oder Werte.
+    - **Das Werkzeug meldet zurück, was auf der Karte steht** (`angezeigt`: Titel, Fälligkeit,
+      Zuständig), nicht nur „angezeigt“.
+    - **Gleicher Titel ersetzt** den früheren Vorschlag derselben Frage, statt eine zweite Karte zu
+      erzeugen; zählt nicht gegen die Grenze von drei.
+    - **Die Ursache des fehlenden Datums ist noch offen.** Die Kennung im Log wird sie beim nächsten
+      Versuch zeigen: `datum_fehlt` (Modell schickt keins), `datum_vergangen` (falsches Jahr) oder
+      `ungueltig(faelligAm)` (falsches Format).
 
 ## Scheibe 5 – Doku und Betrieb
 

@@ -1457,3 +1457,30 @@ Ein Test mit `gesamt: 3` und dem Text „3 Fragen" ist grün, egal woher die 3 k
 
 **Was sich geändert hat.** Neue Vorgaben aus der Messung (ADR-023), der Demo-Satz nimmt die Zahl vom
 Server, und beide E2E-Suiten lesen die Grenzen aus der Konfiguration.
+
+## 2026-12-10 – Eine Antwort, die ihrer eigenen Karte widersprach, und ein Log, das nichts sagen durfte
+
+**Was passiert ist.** „Leg an: Einladung erneut senden, für Murat, bis 20.12.“ ergab in Produktion
+dreimal hintereinander zwei gleiche Karten ohne Datum. Die Antwort darüber behauptete einmal das
+Datum, später entschuldigte sie sich für einen „Fehler“. „bis morgen“ funktionierte.
+
+**Warum es sich nicht einordnen ließ.** Zwei Entscheidungen, jede für sich richtig, griffen
+ineinander:
+- Das Werkzeug meldete dem Modell nur „angezeigt“. Was auf der Karte stand, wusste es nicht – es
+  berichtete seine eigene Eingabe.
+- Ins Log kommen bewusst keine Fragen und keine Werkzeugergebnisse (ADR-022, Punkt 8). Die Logzeile
+  nannte nur die Namen der Werkzeuge. Ob das Modell kein Datum geschickt hatte, eines aus dem
+  falschen Jahr oder eines im falschen Format, war damit **von außen nicht zu unterscheiden**.
+
+**Das Learning.**
+
+> **Ein Log ohne Inhalte muss trotzdem genug sagen, um einen Fehler einzuordnen.** Datenschutz und
+> Diagnose sind kein Widerspruch, wenn das Log Kennungen statt Werte enthält: *was* passiert ist,
+> nicht *worum* es ging.
+>
+> **Ein Werkzeug gibt dem Modell das Ergebnis zurück, nicht eine Quittung über den Auftrag.** Sonst
+> fasst das Modell zusammen, was es gemeint hat.
+
+**Was sich geändert hat.** Kennungen je Werkzeugaufruf im Log, `angezeigt` im Werkzeugergebnis,
+gleicher Titel ersetzt. Die Ursache selbst ist noch offen; der nächste Versuch in Produktion zeigt
+sie im Log.

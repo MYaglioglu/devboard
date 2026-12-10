@@ -73,7 +73,7 @@ backend/
     ├── dashboard/     Kennzahlen                                   176 Zeilen
     ├── webhooks/      GitHub-Integration                         1.618 Zeilen
     ├── ai/            Sprachmodell: Client, Fehler, Verbrauch    1.049 Zeilen
-    ├── assistant/     Board-Assistent: Schleife, Werkzeuge       1.158 Zeilen
+    ├── assistant/     Board-Assistent: Schleife, Werkzeuge       1.262 Zeilen
     │
     └── generated/     Prisma-Client. NICHT von Hand pflegen.
 ```
@@ -442,7 +442,7 @@ HTTP-Antwort
   Zeile darüber. **Authentifizierung vor Autorisierung.** Stünde er davor, liefe er ohne
   angemeldeten Nutzer – er wirft dann ausdrücklich, statt stillschweigend durchzuwinken.
 
-## A10 · `src/ai/` und `src/assistant/` – 8 + 9 Dateien, 1.049 + 1.158 Zeilen
+## A10 · `src/ai/` und `src/assistant/` – 8 + 9 Dateien, 1.049 + 1.262 Zeilen
 
 Zwei Ordner, weil es zwei Fragen sind: `ai/` ist, was **jede** Funktion mit einem Sprachmodell
 braucht; `assistant/` ist, was nur der Board-Assistent braucht. Eine zweite Funktion – etwa eine

@@ -116,7 +116,7 @@ neu laden.
 ## Stand
 
 **Sprint 0 bis 5 abgeschlossen, 6 und 7 teilweise, Sprint 8 läuft** (Stand 10.12.2026).
-**907 Tests** (312 Backend-Unit, 296 Backend-E2E, 299 Frontend; gezählt am 10.12.2026), CI grün,
+**916 Tests** (314 Backend-Unit, 303 Backend-E2E, 299 Frontend; gezählt am 10.12.2026), CI grün,
 `main` geschützt.
 
 - **Auth** vollständig: Registrierung, Login, Refresh-Rotation mit Wiederverwendungs-Erkennung,
