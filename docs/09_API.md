@@ -1680,7 +1680,8 @@ zur Anzeige: `akzeptanzkriterien` (eine Aufgabe hat dafür keine Spalte) und `zu
 ```
 
 `demo` ist `null` bei Organisationen ohne Demo-Kennzeichen. Das Frontend blendet das Eingabefeld
-bei `aktiv: false` aus (Scheibe 4).
+bei `aktiv: false` aus und zeigt in der Demo „noch 2 von 3 Fragen“ – die Zahlen von hier, nicht
+mitgezählt (`18_FRONTEND.md`).
 
 ### Abwägungen
 

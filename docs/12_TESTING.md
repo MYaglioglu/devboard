@@ -216,6 +216,8 @@ Board-Assistent, Agent-Schleife (09.12.2026):
 | Grenze von 3 Vorschlägen im Service | 1 E2E: „höchstens drei“ | **genau dieser** |
 | Prüfung „Fälligkeit nicht in der Vergangenheit“ | 1 E2E: „gestern“ (nicht „heute“) | **genau dieser** |
 | `treffer.length === 1` → `>= 1` | 1 E2E: „mehrdeutig“ | **genau dieser** |
+| Frontend: `!fehler.grund` bei 429 entfernt | 2: `fehlertext` und Komponente, je „Anfragegrenze je IP“ | **genau diese 2** |
+| Frontend: Ausblenden bei `aktiv: false` entfernt | 1: „zeigt nichts, wenn aus“ (Laden bleibt grün) | **genau dieser** |
 
 Die zweite Zeile hätte es ohne einen eigens dafür geschriebenen Test **nicht** gegeben: Über HTTP
 lässt sich ein Werkzeugaufruf mit falschem Paar aus Organisation und Projekt gar nicht herstellen,

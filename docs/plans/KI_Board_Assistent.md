@@ -300,6 +300,14 @@ Die zwei Regeln, auf die sich alles zurückführen lässt:
     Hinweis bis zu fünf Namen, damit das Modell nachfragen kann.
   - Die Grenze von 3 Vorschlägen prüft der Service; der vierte geht als Fehler ans Modell zurück.
   - Vorschlag-Felder auf Englisch wie bei `POST …/tasks`, dazu `akzeptanzkriterien` und `zustaendig`.
+  - **4b:** „Übernehmen“ öffnet den Kalender-Dialog (`TerminDialog`) mit einer `vorlage`, statt eines
+    zweiten Dialogs. Er hat dafür ein Feld „Beschreibung“ bekommen; die Akzeptanzkriterien hängen als
+    Liste daran. Ein Datum ist nur im Kalender Pflicht.
+  - **4b:** Der Tag eines Vorschlags bekommt die Kalender-Vorgabe 09:00 Ortszeit.
+  - **4b:** Der `status` eines Vorschlags wird nicht übernommen – der Dialog hat kein Statusfeld, eine
+    neue Aufgabe landet wie im Kalender unter „Offen“.
+  - **4b:** Fragen sind eine Mutation, keine Abfrage – sonst wiederholte TanStack Query bezahlte Fragen
+    still.
 
 ## Scheibe 5 – Doku und Betrieb
 
@@ -399,7 +407,7 @@ Start, welche Variable es ablehnt.
 ### Schritt 4 – Prüfen, dass er wirklich an ist
 
 1. Im Browser auf devboard.info anmelden (oder die Demo starten) und ein Projekt öffnen: Das Feld
-   „Frag dein Board…“ ist sichtbar. *(gilt ab Scheibe 4)*
+   „Frag dein Board“ ist sichtbar.
 2. Eine einfache Frage stellen, etwa „Was ist diese Woche fällig?“ – es kommt eine Antwort.
 3. In der Anthropic Console unter **Usage**: Die Anfrage ist zu sehen.
 4. In der Datenbank steht genau eine neue Zeile in `ai_usage`.
@@ -423,15 +431,15 @@ Schritte, Ergebnis) und schreibt sie in die Doku – ohne Key, ohne Zugriff auf 
 ## Definition of Done
 
 - [x] ADR-022 geschrieben, Plan abgenommen (09.12.2026)
-- [ ] Ohne API-Key startet alles, Eingabefeld unsichtbar
-- [ ] Kein Werkzeug schreibt; Vorschläge werden nur per Klick gespeichert
-- [ ] Organisation und Projekt kommen in jedem Werkzeug vom Server; Mandantentest und Mutationsprobe grün
-- [ ] Werkzeugeingaben mit Zod geprüft; Fehler gehen als Werkzeugergebnis ans Modell
-- [ ] Schrittgrenze und Gesamtfrist getestet
-- [ ] Demo-Grenze (3 Fragen) und globale Grenze (100 pro Monat) getestet – auch der Bot-Fall
+- [x] Ohne API-Key startet alles, Eingabefeld unsichtbar
+- [x] Kein Werkzeug schreibt; Vorschläge werden nur per Klick gespeichert
+- [x] Organisation und Projekt kommen in jedem Werkzeug vom Server; Mandantentest und Mutationsprobe grün
+- [x] Werkzeugeingaben mit Zod geprüft; Fehler gehen als Werkzeugergebnis ans Modell
+- [x] Schrittgrenze und Gesamtfrist getestet
+- [x] Demo-Grenze (3 Fragen) und globale Grenze (100 pro Monat) getestet – auch der Bot-Fall
 - [ ] Bei Anthropic: kleines Guthaben, automatisches Aufladen aus, Ausgabenlimit gesetzt
 - [ ] EU-Frage im ADR offen benannt, EU-Routing als nicht gebaut markiert
-- [ ] Alle Tests grün, keine echten API-Aufrufe in CI
+- [x] Alle Tests grün, keine echten API-Aufrufe in CI
 - [ ] Doku aktualisiert, nur Gebautes und Gemessenes, Key nur als Secret
 
 ---

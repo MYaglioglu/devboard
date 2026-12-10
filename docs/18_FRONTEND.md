@@ -324,6 +324,28 @@ mitgelesen – „Mittwoch, 16". Bei Divs hört man „16".
 Dieselbe Überlegung wie bei `aria-current="page"` in der Seitenleiste und `aria-label` an den
 Blätterknöpfen: Der Zustand ist für das Auge da und für den Screenreader nur, wenn man ihn ausspricht.
 
+### Der Board-Assistent: eine Mutation, die nur liest
+
+`components/board-assistent.tsx` mit `lib/assistent.ts` (ADR-022, Scheibe 4b). Drei Entscheidungen
+darin:
+
+- **`useMutation`, obwohl nur gelesen wird.** Eine Abfrage würde TanStack Query beim Fensterwechsel,
+  beim Neuverbinden oder nach Ablauf von `staleTime` still wiederholen – bei diesem Endpoint jedes Mal
+  eine bezahlte Frage, die niemand gestellt hat, und in der Demo eine von drei. Ob etwas Query oder
+  Mutation ist, entscheidet nicht die HTTP-Methode, sondern ob eine Wiederholung unbemerkt bleiben darf.
+- **Ein Dialog, zwei Herkünfte.** „Übernehmen“ öffnet den bestehenden `TerminDialog` mit einer
+  `vorlage`. Ein zweiter Dialog hätte die Umrechnung der Ortszeit doppelt gebraucht – genau die
+  Stelle, die es nur einmal geben soll. Die Übersetzung vom Vorschlag in die Felder des Dialogs ist
+  eine reine Funktion (`vorlageAusVorschlag`), getestet ohne Rendern. Dass im Kalender ein Datum
+  Pflicht ist und bei einem Vorschlag nicht, steht als unsichtbarer Wert `mitTermin` im Formular –
+  statt den Resolver je nach Herkunft zu tauschen.
+- **Ausgeblendet, solange nicht `aktiv: true`.** Auch während des Ladens und bei einem Fehler. Ohne
+  Key sieht die Projektseite aus wie vor dem Assistenten.
+
+Die Antwort des Modells wird als Text gerendert, nie als HTML: Sie hat Aufgabentitel gelesen, und die
+kann jedes Mitglied schreiben. React maskiert von selbst; ein Test hält fest, dass `<b>` als Zeichen
+ankommt.
+
 ---
 
 ---
