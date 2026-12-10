@@ -1431,3 +1431,29 @@ dann. Die Karte zeigt „Angelegt ✓“ statt des Knopfes und bleibt stehen, da
 darüber weiter zu den Karten passt. Acht neue Tests, darunter die beiden Gegenfälle: Abbrechen und ein
 gescheitertes Anlegen markieren nichts. Mutationsproben in `12_TESTING.md`.
 
+## 2026-12-10 – Eine Grenze, die nach neun Fragen zu war, und eine 3, die der Kommentar nicht kannte
+
+**Was passiert ist.** Eine Stunde nach dem Einschalten des Board-Assistenten antwortete er Murats
+eigener Organisation: „Kontingent für diesen Monat aufgebraucht". Neun Fragen, weniger als ein Cent.
+Die Grenze von 50.000 Tokens je Organisation stammte aus ADR-022 – und war dort ausdrücklich als
+Schätzung markiert. Die Messung ergab rund 6.000 Tokens je Frage.
+
+Beim Anheben der Grenzen fiel ein zweiter Fehler auf: Im Frontend stand über dem Demo-Hinweis der
+Kommentar „die ZAHL kommt vom Server, der Satz von hier" – und im Satz darunter eine feste **3**. Mit
+10 Demo-Fragen hätte der Zähler „noch 0 von 10" gezeigt und der Hinweis „auf 3 Fragen begrenzt".
+
+**Warum es niemand bemerkt hat.** Die Grenze war richtig gebaut und richtig getestet – getestet
+wurde, *dass* sie greift, nicht *wann*. Ob 50.000 Tokens viel oder wenig sind, kann kein Test sagen;
+das sagt nur eine echte Frage. Die feste 3 fiel nicht auf, weil sie zufällig gleich der Vorgabe war:
+Ein Test mit `gesamt: 3` und dem Text „3 Fragen" ist grün, egal woher die 3 kommt.
+
+**Das Learning.**
+
+> **Eine geschätzte Grenze ist eine Vermutung mit Wirkung.** Die Messung gehört direkt hinter das
+> Einschalten, nicht irgendwann.
+>
+> **Ein Testwert, der gleich der Vorgabe ist, prüft nicht, woher der Wert kommt.** Der neue Test
+> benutzt `gesamt: 7` – weder die alte noch die neue Vorgabe.
+
+**Was sich geändert hat.** Neue Vorgaben aus der Messung (ADR-023), der Demo-Satz nimmt die Zahl vom
+Server, und beide E2E-Suiten lesen die Grenzen aus der Konfiguration.

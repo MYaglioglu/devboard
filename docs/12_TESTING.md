@@ -226,6 +226,12 @@ weil der Service vorher prüft. Ohne `organizationId` im Werkzeug wäre also kei
 mit Gegenprobe – nach dem Muster der Fremdschlüssel-Tests aus ADR-021. Die vierte Zeile geht auf
 einen Befund beim Bau zurück: `z.object` entfernt unbekannte Felder still, statt sie abzulehnen.
 
+**Seit ADR-023 lesen beide Suiten die Grenzen aus der Konfiguration**, statt sie abzuschreiben. Mit
+der globalen Grenze von 1.000 statt 100 Fragen lief ein Test zuerst in den Timeout von fünf
+Sekunden: Er legte die Buchungen einzeln in einer Schleife an. Jetzt in einer Anweisung
+(`createMany`, `createManyAndReturn`). Den Timeout zu erhöhen hätte den Test nur langsamer gemacht –
+geprüft wird die Zählung, nicht das Einfügen.
+
 Die Suite `test/assistent.e2e-spec.ts` stellt Modell und Uhr selbst: Ein umschaltbarer
 `FakeLlmClient` spielt je Test ein Drehbuch ab, und die Uhr rückt nach jedem Modellaufruf um eine
 vorgegebene Dauer vor. Die Gesamtfrist von 45 Sekunden wird so in Millisekunden geprüft – und sicher
@@ -239,6 +245,7 @@ Board-Assistent, angelegte Vorschläge (10.12.2026, Frontend):
 | Dialog: `beimAngelegt` vor das Speichern verschoben | 1: Dialog, „meldet nichts, wenn das Anlegen scheitert“ | **genau dieser** |
 | Karte: `istAngelegt` immer `false` | 2: „mit Haken und ohne Knopf“, „nur der angelegte, nicht die Nachbarn“ | **genau diese 2** |
 | Seite: `new Set(alt).add(…)` → `alt.add(…)` (Zustand verändern statt ersetzen) | 1: Seite | **keiner – aber `tsc` lehnt ab** |
+| Karte: feste „3 Fragen“ im Demo-Hinweis statt der Zahl vom Server | 1: „Demo-Hinweis“ (mit `gesamt: 7`) | **genau dieser** |
 
 Die zweite Zeile lief zuerst falsch: Die Probe hatte den Aufruf **verdoppelt** statt verschoben, und
 es wurden zwei Tests rot statt einer. Das sah nach mehr Schutz aus, war aber eine kaputte Probe – mit

@@ -146,7 +146,8 @@ neu laden.
 - **Board-Assistent** (ADR-022, Scheiben 1 bis 4): „Frag dein Board“ auf der Projektseite,
   selbstgeschriebene Agent-Schleife mit `aufgabenSuchen` (liest) und `aufgabeVorschlagen` (speichert
   **nicht** – Karte, „Übernehmen“, Anlegen-Dialog), Verbrauchszählung je Mandant in `ai_usage`.
-  **In Produktion eingeschaltet seit 10.12.2026.** Offen: Scheibe 5 (Messung mit echtem Key,
+  **In Produktion eingeschaltet seit 10.12.2026.** Erste Messung: ≈ 0,08 Cent je Frage; die
+  geschätzten Grenzen waren zu eng und folgen jetzt der Messung (ADR-023). Offen: Scheibe 5 (Messung mit echtem Key,
   `10_SECURITY.md`, Changelog).
 - **Das Handbuch ist ein Lernbuch geworden**: zwei Bände aus denselben Quelldateien
   (`DevBoard-Lernbuch.pdf`, 272 Seiten, in Lernreihenfolge · `DevBoard-Referenz.pdf`, 291 Seiten,

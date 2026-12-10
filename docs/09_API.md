@@ -1680,7 +1680,7 @@ zur Anzeige: `akzeptanzkriterien` (eine Aufgabe hat dafür keine Spalte) und `zu
 ```
 
 `demo` ist `null` bei Organisationen ohne Demo-Kennzeichen. Das Frontend blendet das Eingabefeld
-bei `aktiv: false` aus und zeigt in der Demo „noch 2 von 3 Fragen“ – die Zahlen von hier, nicht
+bei `aktiv: false` aus und zeigt in der Demo „noch 2 von 10 Fragen“ – die Zahlen von hier, nicht
 mitgezählt (`18_FRONTEND.md`).
 
 ### Abwägungen
@@ -1689,7 +1689,7 @@ mitgezählt (`18_FRONTEND.md`).
 ist ein Nebenprodukt.
 
 **429 heißt nur: dein Kontingent.** Bremst der Anbieter, antwortet DevBoard 503 – sonst sähe ein
-Demo-Besucher bei einem Stau des Anbieters den Hinweis „Demo auf 3 Fragen begrenzt“. Ein 429 der
+Demo-Besucher bei einem Stau des Anbieters den Hinweis „Demo auf 10 Fragen begrenzt“. Ein 429 der
 Anfragegrenze je IP trägt keinen `grund`; daran unterscheidet das Frontend die beiden Fälle.
 
 **Fremde Organisation: 404, nicht 403** – wie überall seit Sprint 2: Ein 403 verriete, dass es die
