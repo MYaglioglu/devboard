@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
   VORGABE_STUNDE,
   amSelbenTag,
+  aufTagVerschoben,
   fuerEingabefeld,
   langesDatum,
   monatsraster,
@@ -263,6 +264,87 @@ describe('vorgabeFuerTag', () => {
 
     expect(vorgabe.getDate()).toBe(15);
     expect(vorgabe.getHours()).toBe(VORGABE_STUNDE);
+  });
+});
+
+/**
+ * ============================================================================
+ * DIE ZEITUMSTELLUNG WIRD HERGESTELLT, NICHT ABGEWARTET
+ * ============================================================================
+ * Ob ein Test ueber eine Zeitumstellung laeuft, haengt von der Zone der
+ * Maschine ab. Die CI laeuft in UTC - dort gibt es keine, und ein Test mit
+ * "Termin vom 24.10. auf den 26.10." waere dort gruen, auch wenn die Funktion
+ * Millisekunden addierte. Er prueft den Grenzfall also nur WAHRSCHEINLICH -
+ * die Lehre aus Sprint 4.
+ *
+ * Deshalb setzt dieser Block die Zone selbst. Node liest `process.env.TZ` bei
+ * jeder Aenderung neu. Der erste Test prueft ausserdem die VORAUSSETZUNG: dass
+ * zwischen den beiden Tagen wirklich eine Umstellung liegt. Ohne ihn koennte
+ * ein stilles Scheitern beim Setzen der Zone alles gruen machen.
+ */
+describe('aufTagVerschoben', () => {
+  const vorherigeZone = process.env.TZ;
+
+  beforeAll(() => {
+    process.env.TZ = 'Europe/Berlin';
+  });
+
+  afterAll(() => {
+    process.env.TZ = vorherigeZone;
+  });
+
+  // Sa 24.10.2026, 14:00 Sommerzeit -> Mo 26.10.2026. In der Nacht zum
+  // 25.10. werden die Uhren zurueckgestellt; der Sonntag hat 25 Stunden.
+  //
+  // Als Funktionen, nicht als Konstanten: `new Date(2026, 9, 24, 14)` wird in
+  // der Zone ausgewertet, die GILT, wenn die Zeile laeuft. Als Konstante liefe
+  // sie beim Einlesen der Datei - VOR `beforeAll`, also in UTC. In der CI waere
+  // der Termin dann 16:00 Berliner Zeit gewesen, nicht 14:00.
+  const termin = () => new Date(2026, 9, 24, 14, 0);
+  const zielTag = () => new Date(2026, 9, 26);
+
+  it('Voraussetzung: zwischen den Tagen liegt eine Zeitumstellung', () => {
+    expect(termin().getTimezoneOffset()).not.toBe(
+      new Date(2026, 9, 26, 14, 0).getTimezoneOffset(),
+    );
+  });
+
+  it('behaelt die Uhrzeit ueber die Zeitumstellung hinweg', () => {
+    const neu = aufTagVerschoben(termin(), zielTag());
+
+    expect(neu.getDate()).toBe(26);
+    expect(neu.getHours()).toBe(14);
+    expect(neu.getMinutes()).toBe(0);
+  });
+
+  it('waere mit Millisekunden-Rechnung eine Stunde daneben', () => {
+    // Die naive Fassung daneben - damit sichtbar ist, WOVOR der Test schuetzt.
+    // Ohne diese Zeile waere "behaelt die Uhrzeit" eine Behauptung ohne
+    // Gegenprobe.
+    const naiv = new Date(termin().getTime() + 2 * 24 * 60 * 60 * 1000);
+
+    expect(naiv.getHours()).toBe(13);
+  });
+
+  it('nimmt Jahr, Monat und Tag vom Ziel - auch ueber den Monatswechsel', () => {
+    const neu = aufTagVerschoben(
+      new Date(2026, 9, 31, 8, 15),
+      new Date(2026, 10, 2),
+    );
+
+    expect([neu.getFullYear(), neu.getMonth(), neu.getDate()]).toEqual([
+      2026, 10, 2,
+    ]);
+    expect([neu.getHours(), neu.getMinutes()]).toEqual([8, 15]);
+  });
+
+  it('ignoriert die Uhrzeit des Zieltags', () => {
+    // Rasterfelder sind Mitternacht - aber verlassen sollte man sich darauf
+    // nicht. Die Uhrzeit kommt immer vom Termin.
+    const neu = aufTagVerschoben(termin(), new Date(2026, 9, 26, 23, 59));
+
+    expect(neu.getHours()).toBe(14);
+    expect(neu.getMinutes()).toBe(0);
   });
 });
 

@@ -46,6 +46,7 @@ const zeichne = (
       heute={new Date(2026, 8, 1)}
       orgId="org-1"
       beiTagKlick={() => {}}
+      beimVerschieben={() => {}}
       {...ueberschreibung}
     />,
   );
@@ -223,6 +224,79 @@ describe('Monatskalender', () => {
       const gemeldeterTag = gemeldet.mock.calls[0][0] as Date;
       expect(gemeldeterTag.getMonth()).toBe(7);
       expect(gemeldeterTag.getDate()).toBe(31);
+    });
+  });
+
+  /**
+   * ==========================================================================
+   * ZIEHEN - WAS SICH OHNE BROWSER PRUEFEN LAESST
+   * ==========================================================================
+   * jsdom misst nichts: Jede Zelle ist 0 x 0 Pixel gross. Wohin eine Kachel
+   * beim Ziehen faellt, laesst sich hier also nicht pruefen - das ist im
+   * Browser nachgesehen. Pruefbar ist, was NICHT von Pixeln abhaengt: welche
+   * Taste aufnimmt, was angesagt wird, und dass Abbrechen nichts verschiebt.
+   *
+   * Woran man "aufgenommen" erkennt: an der blassen Kachel (`opacity-40`).
+   * Die Ansage "Abgabe aufgenommen." taugt dafuer nicht - in jsdom liegt der
+   * Termin sofort "ueber" einer 0-Pixel-Zelle, und dnd-kit ersetzt die Ansage
+   * im selben Augenblick durch "Über Montag, ...". Die erste Fassung dieses
+   * Tests hat genau darauf gewartet und ist rot geworden.
+   */
+  describe('Ziehen mit der Tastatur', () => {
+    const kachelVon = (titel: RegExp) =>
+      screen.getByRole('link', { name: titel }).closest('li');
+
+    it('nimmt mit der Leertaste auf und sagt den Tag auf Deutsch an', async () => {
+      const nutzer = userEvent.setup();
+      zeichne({ eintraege: [termin()] });
+
+      screen.getByRole('link', { name: /Abgabe/ }).focus();
+      await nutzer.keyboard(' ');
+
+      expect(kachelVon(/Abgabe/)).toHaveClass('opacity-40');
+      // Die Ansage nennt einen ausgeschriebenen Tag - keine interne Kennung
+      // wie "tag:2026-8-31", wie es die Vorgabe von dnd-kit taete.
+      expect(
+        await screen.findByText(/^Über \p{L}+, \d+\. \p{L}+ 2026\.$/u),
+      ).toBeInTheDocument();
+    });
+
+    it('oeffnet mit Enter weiter den Link, statt aufzunehmen', async () => {
+      const nutzer = userEvent.setup();
+      zeichne({ eintraege: [termin()] });
+
+      screen.getByRole('link', { name: /Abgabe/ }).focus();
+      await nutzer.keyboard('{Enter}');
+
+      expect(kachelVon(/Abgabe/)).not.toHaveClass('opacity-40');
+    });
+
+    it('verschiebt nichts, wenn mit Escape abgebrochen wird', async () => {
+      const nutzer = userEvent.setup();
+      const beimVerschieben = vi.fn();
+      zeichne({ eintraege: [termin()], beimVerschieben });
+
+      screen.getByRole('link', { name: /Abgabe/ }).focus();
+      await nutzer.keyboard(' ');
+      expect(kachelVon(/Abgabe/)).toHaveClass('opacity-40');
+      await nutzer.keyboard('{Escape}');
+
+      expect(
+        await screen.findByText('Abgebrochen. Abgabe bleibt, wo er war.'),
+      ).toBeInTheDocument();
+      expect(beimVerschieben).not.toHaveBeenCalled();
+    });
+
+    it('bleibt ein Link - mit Anleitung fuer den Screenreader', () => {
+      zeichne({ eintraege: [termin()] });
+
+      const kachel = screen.getByRole('link', { name: /Abgabe/ });
+
+      // Die Rolle wird NICHT zu "button": Das waere fuer einen Screenreader
+      // ein anderes Element, und Enter oeffnete nichts mehr.
+      expect(kachel).toHaveAccessibleDescription(
+        /Leertaste nimmt den Termin auf/,
+      );
     });
   });
 });
