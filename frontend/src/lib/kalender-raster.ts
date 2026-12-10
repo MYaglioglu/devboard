@@ -280,6 +280,39 @@ export const vorgabeFuerTag = (tag: Date): Date =>
   );
 
 /**
+ * Ein Termin, auf einen anderen Kalendertag gelegt - zur selben Uhrzeit.
+ *
+ * ============================================================================
+ * DIE FALLE: `zeitpunkt.getTime() + tage * 24 * 60 * 60 * 1000`
+ * ============================================================================
+ * Das ist der naheliegende Weg: Tage abzaehlen, Millisekunden draufrechnen.
+ * Er stimmt an 363 Tagen im Jahr. Liegt zwischen altem und neuem Tag eine
+ * Zeitumstellung, hat einer der Tage 23 oder 25 Stunden - und aus 14:00 wird
+ * still 13:00 oder 15:00. Gezogen hat der Nutzer aber einen Termin, keine
+ * Dauer: Er erwartet dieselbe Uhrzeit an einem anderen Tag.
+ *
+ * Deshalb wird nicht gerechnet, sondern zusammengesetzt: Jahr, Monat und Tag
+ * vom Ziel, Stunde und Minute vom alten Termin - alles in ORTSZEIT. Was das in
+ * UTC bedeutet, entscheidet `new Date(...)` je nach Tag selbst. Derselbe
+ * Gedanke wie bei `fuerEingabefeld`: nicht umrechnen, sondern aus den lokalen
+ * Bestandteilen bauen.
+ *
+ * Die Uhrzeit bleibt, weil sie oft eine Bedeutung hat ("Abgabe um 12:00").
+ * Die Alternative waere `vorgabeFuerTag` - dann stuende jeder verschobene
+ * Termin auf 09:00, und der Nutzer muesste die Zeit von Hand zurueckholen.
+ */
+export const aufTagVerschoben = (zeitpunkt: Date, zielTag: Date): Date =>
+  new Date(
+    zielTag.getFullYear(),
+    zielTag.getMonth(),
+    zielTag.getDate(),
+    zeitpunkt.getHours(),
+    zeitpunkt.getMinutes(),
+    zeitpunkt.getSeconds(),
+    zeitpunkt.getMilliseconds(),
+  );
+
+/**
  * Der Tagesname fuer eine Beschriftung - "Dienstag, 15. September 2026".
  *
  * Gebraucht fuer den `aria-label` der Anlege-Flaeche und die Ueberschrift des

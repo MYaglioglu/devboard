@@ -177,6 +177,103 @@ export function useTerminAnlegen(orgId: string | undefined) {
 }
 
 /**
+ * Legt einen Termin auf einen anderen Zeitpunkt - optimistisch, mit Rollback.
+ *
+ * ============================================================================
+ * WARUM HIER KEINE `version` MITGESCHICKT WIRD - ANDERS ALS BEIM BOARD
+ * ============================================================================
+ * Das Board verschiebt mit `version` und bekommt bei einem veralteten Stand
+ * 409 (ADR-010). Der Kalender schickt nur `dueDate` an `PATCH .../tasks/:id`.
+ * Das ist kein Versaeumnis, sondern der Unterschied der beiden Werte:
+ *
+ * - Eine Board-Position ist RELATIV. Die neue Position wird ZWISCHEN zwei
+ *   Nachbarn berechnet. Hat jemand die Nachbarn inzwischen bewegt, rechnet der
+ *   Client auf einem Stand, den es nicht mehr gibt - die Reihenfolge wird
+ *   falsch, ohne dass es jemand merkt. Ein falscher Stand ZERSTOERT etwas.
+ * - Ein Termin ist ABSOLUT. "17.12., 14:00" heisst dasselbe, egal was vorher
+ *   passiert ist. Ziehen zwei Leute denselben Termin gleichzeitig, gewinnt der
+ *   letzte - und beide sehen nach dem Neuladen, wo er liegt. Nichts ist
+ *   verdorben, und der Verlierer kann ihn einfach noch einmal ziehen.
+ *
+ * Die Regel aus Sprint 3: Sperren, wenn ein Konflikt Daten zerstoert. Hier
+ * kostet er hoechstens eine Wiederholung - also ist "der letzte gewinnt"
+ * die richtige Wahl, nicht die bequeme.
+ *
+ * Dazu passt, dass NUR `dueDate` im Rumpf steht. Ein PATCH mit dem ganzen
+ * Eintrag wuerde einen Titel, den jemand anderes gerade geaendert hat, mit
+ * dem alten zurueckschreiben. So beruehrt das Ziehen genau ein Feld.
+ *
+ * ============================================================================
+ * WARUM ALLE KALENDER-ABFRAGEN, NICHT NUR DER SICHTBARE MONAT
+ * ============================================================================
+ * Ein Termin am 30.11. steht im Raster des November UND des Dezember (als
+ * Vorlauftag). Liegen beide im Zwischenspeicher, muss die Vorschau in beiden
+ * stimmen - sonst springt der Termin beim Blaettern zurueck. Deshalb
+ * `getQueriesData`/`setQueriesData` mit dem Praefix statt eines einzelnen
+ * Schluessels, und deshalb sichert der Rollback eine LISTE von Staenden.
+ */
+export function useTerminVerschieben(orgId: string | undefined) {
+  const { authFetch } = useAuth();
+  const queryClient = useQueryClient();
+  const kalenderPraefix = [...organisationKey(orgId ?? 'keine'), 'calendar'];
+
+  return useMutation({
+    mutationFn: ({
+      termin,
+      dueDate,
+    }: {
+      termin: Kalendereintrag;
+      /** ISO-Zeitpunkt, berechnet von `aufTagVerschoben`. */
+      dueDate: string;
+    }) =>
+      authFetch<{ id: string }>(
+        `/organizations/${orgId}/projects/${termin.project.id}/tasks/${termin.id}`,
+        { method: 'PATCH', body: JSON.stringify({ dueDate }) },
+      ),
+
+    onMutate: async ({ termin, dueDate }) => {
+      // Wie beim Board: Eine laufende Abfrage kaeme sonst NACH der Vorschau
+      // an und schriebe den alten Tag zurueck.
+      await queryClient.cancelQueries({ queryKey: kalenderPraefix });
+
+      const vorher = queryClient.getQueriesData<Kalendereintrag[]>({
+        queryKey: kalenderPraefix,
+      });
+
+      queryClient.setQueriesData<Kalendereintrag[]>(
+        { queryKey: kalenderPraefix },
+        (eintraege) =>
+          eintraege?.map((eintrag) =>
+            eintrag.id === termin.id ? { ...eintrag, dueDate } : eintrag,
+          ),
+      );
+
+      return { vorher };
+    },
+
+    onError: (_fehler, _variablen, kontext) => {
+      // ROLLBACK - jeder gesicherte Monat zurueck auf seinen Stand.
+      for (const [schluessel, daten] of kontext?.vorher ?? []) {
+        queryClient.setQueryData(schluessel, daten);
+      }
+    },
+
+    onSettled: (_ergebnis, _fehler, { termin }) => {
+      // Immer neu laden: nach Erfolg, damit der Server das letzte Wort hat;
+      // nach einem Fehler, weil auch der gesicherte Stand veraltet sein kann.
+      void queryClient.invalidateQueries({ queryKey: kalenderPraefix });
+
+      // Das Board des Projekts kennt die Faelligkeit ebenfalls (Dialog,
+      // Assistent) - ohne diese Zeile zeigte es den alten Tag bis zum
+      // naechsten Neuladen.
+      void queryClient.invalidateQueries({
+        queryKey: aufgabenKey(orgId ?? 'keine', termin.project.id),
+      });
+    },
+  });
+}
+
+/**
  * Ordnet die Termine ihren Kalendertagen zu.
  *
  * ============================================================================

@@ -7,8 +7,9 @@ import { SeitenKopf } from '@/components/app-huelle';
 import { Monatskalender } from '@/components/monatskalender';
 import { TerminDialog } from '@/components/termin-dialog';
 import { useAktiveOrganisation } from '@/lib/aktive-organisation';
-import { useKalender } from '@/lib/kalender';
+import { useKalender, useTerminVerschieben } from '@/lib/kalender';
 import {
+  aufTagVerschoben,
   monatsName,
   monatsraster,
   rasterZeitraum,
@@ -106,6 +107,18 @@ export default function KalenderSeite() {
     isFetching,
   } = useKalender(aktive?.id, zeitraum.von, zeitraum.bis);
 
+  const verschieben = useTerminVerschieben(aktive?.id);
+
+  /**
+   * Die Meldung nach einem misslungenen Verschieben.
+   *
+   * Der Termin steht dann durch das Rollback schon wieder am alten Tag. Ohne
+   * Satz dazu saehe das aus wie ein Fehler der Oberflaeche - "ich habe ihn
+   * doch verschoben". Der Satz sagt, was passiert ist UND wo der Termin jetzt
+   * steht.
+   */
+  const [meldung, setzeMeldung] = useState<string | null>(null);
+
   const heute = new Date();
   const imLaufendenMonat =
     monat.jahr === heute.getFullYear() && monat.monat === heute.getMonth();
@@ -185,6 +198,16 @@ export default function KalenderSeite() {
         </p>
       )}
 
+      {meldung && (
+        <p
+          role="status"
+          className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800
+            dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
+        >
+          {meldung}
+        </p>
+      )}
+
       {aktive && !isError && (
         <>
           <Monatskalender
@@ -196,6 +219,27 @@ export default function KalenderSeite() {
             // Vorgabe-Uhrzeit. Ohne sie stuende im Dialog 00:00 - das liest
             // sich wie "keine Uhrzeit angegeben".
             beiTagKlick={(tag) => setzeAngeklicktenTag(vorgabeFuerTag(tag))}
+            beimVerschieben={(termin, zielTag) => {
+              setzeMeldung(null);
+              verschieben.mutate(
+                {
+                  termin,
+                  // Dieselbe Uhrzeit am neuen Tag - in ORTSZEIT gerechnet,
+                  // erst danach nach UTC. Warum nicht Millisekunden addieren,
+                  // steht bei `aufTagVerschoben`.
+                  dueDate: aufTagVerschoben(
+                    new Date(termin.dueDate),
+                    zielTag,
+                  ).toISOString(),
+                },
+                {
+                  onError: () =>
+                    setzeMeldung(
+                      `„${termin.title}“ konnte nicht verschoben werden und steht wieder am alten Tag.`,
+                    ),
+                },
+              );
+            }}
           />
 
           <TerminDialog
