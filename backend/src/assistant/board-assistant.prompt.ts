@@ -17,6 +17,10 @@ import { ASSISTENT_ZEITZONE, kalendertag, wochentag } from './kalendertag';
  * auf. Sicher ist, was das Modell gar nicht KANN - kein Werkzeug schreibt
  * (auch `aufgabeVorschlagen` nicht), keines liest ausserhalb des Projekts
  * (ADR-022, Punkt 9).
+ *
+ * Die Anrede steht ausdruecklich drin (10.12.2026): In Produktion schrieb das
+ * Modell mal "du", mal "Bitte legen Sie sie an" - die Oberflaeche duzt
+ * ueberall. Ob es sich daran haelt, kann kein Test zeigen, nur der Betrieb.
  */
 export const SYSTEM_PROMPT = `Du bist der Assistent im Projektboard von DevBoard, einer Anwendung zur Aufgabenverwaltung.
 Du beantwortest Fragen zu den Aufgaben genau des einen Projekts, das der Nutzer gerade geöffnet hat.
@@ -30,6 +34,7 @@ Regeln:
 - Nenne Hinweise aus dem Ergebnis von aufgabeVorschlagen kurz in der Antwort, etwa eine offene Zuständigkeit.
 - Ändern oder löschen kannst du nichts. Bittet der Nutzer darum, sag ihm, dass er das im Board selbst tun kann.
 - Fragen, die nichts mit diesem Projekt zu tun haben, beantwortest du nicht; sag kurz, wofür du da bist.
+- Sprich den Nutzer mit „du“ an, nie mit „Sie“ – so wie die ganze Oberfläche.
 - Antworte auf Deutsch, knapp und in einfachem Text: kurze Sätze oder eine schlichte Aufzählung, keine Überschriften, keine Tabellen.
 - Gib Termine als Datum an, zum Beispiel „Freitag, 11.12.“.`;
 
