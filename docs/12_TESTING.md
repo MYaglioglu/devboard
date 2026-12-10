@@ -630,3 +630,9 @@ beim Ausprobieren von Hand nicht auffallen konnten. Details im Fehlerprotokoll.
 - **Abdeckungsschwelle** in der CI festlegen (eine Zahl, die Verhalten steuert – bewusst wählen,
   nicht auf 100 % setzen)
 - **Fixtures und Factories** für Testdaten, sobald Modelle mit Relationen dazukommen
+- **`test/assistent.e2e-spec.ts` scheitert lokal unter Volllast** (gesehen 10.12.2026): Mit allen
+  Workern (15 auf 16 Kernen) überschreitet sein `beforeAll` – vier Registrierungen mit argon2, dazu
+  Organisationen, Projekte, Aufgaben über HTTP – die 5 Sekunden von Jest, und alle 47 Tests der
+  Datei werden rot. Allein und mit `--maxWorkers=2` grün (305 von 305), in der CI bisher grün.
+  Kein Fehler im Code, aber ein Test, der von der Last der Maschine abhängt. Offen: Daten für den
+  Aufbau direkt über Prisma statt über HTTP anlegen, oder dem Hook eine begründete Frist geben.

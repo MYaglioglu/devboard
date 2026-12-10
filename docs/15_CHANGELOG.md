@@ -7,6 +7,10 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unreleased]
 
+### Geändert
+- **Die Oberfläche duzt durchgehend** – 15 Texte im Frontend und 4 Fehlermeldungen des Backends,
+  passend zum Board-Assistenten
+
 ### Hinzugefügt
 - **Kalender: Termin per Drag verschieben** (K.4) – Maus und Tastatur, optimistisch mit Rollback,
   dieselbe Uhrzeit am neuen Tag auch über die Zeitumstellung, deutsche Ansagen für Screenreader

@@ -1517,3 +1517,23 @@ sichtbaren Zustand (blasse Kachel).
 
 > **Wer in einem Test die Umgebung umstellt, muss wissen, welche Zeilen davor laufen.** Ein Test, der
 > nur in der Zeitzone des Entwicklers grün ist, prüft den Entwickler, nicht den Code.
+
+## 2026-12-10 – „So wie die ganze Oberfläche“ – eine Begründung, die nicht stimmte
+
+**Was passiert ist.** In PR 79 bekam der Prompt des Board-Assistenten die Regel „Sprich den Nutzer
+mit ‚du‘ an, nie mit ‚Sie‘ – so wie die ganze Oberfläche.“ Die Regel war richtig, der Nachsatz
+falsch: Die Oberfläche **siezte**. Gezählt beim Bau von K.4: 15 Texte mit „Sie“ im Frontend, dazu 4
+Fehlermeldungen des Backends, die unverändert angezeigt werden – gegen 2 Stellen mit „du“.
+
+**Warum es durchrutschte.** Der Nachsatz stammte aus der Erinnerung an einzelne Texte („Frag dein
+Board“), nicht aus einer Suche. Er klang plausibel, und kein Test prüft eine Begründung.
+
+**Was sich geändert hat.** Alles auf du – die Entscheidung von Murat, weil es zu einem
+Entwicklerwerkzeug passt. Der Nachsatz im Prompt stimmt damit jetzt. Die Regel „nutzersichtbare
+Texte duzen“ steht neben der Umlaut-Regel in der Arbeitsanweisung.
+
+**Das Learning.**
+
+> **Eine Begründung ist auch eine Behauptung.** „So wie überall“ lässt sich mit einer Suche prüfen –
+> und eine Suche kostet weniger als der Satz, der sie ersetzt. Dieselbe Lehre wie bei der Messung in
+> K.1: Je selbstverständlicher ein Satz klingt, desto seltener wird er nachgesehen.
