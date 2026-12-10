@@ -1273,6 +1273,15 @@ Besprechung kommen die Fragen nach `07_INTERVIEW_NOTES.md` und werden hier gestr
    statt abgewiesen zu werden?
    *Nachlesen:* Kommentar „GLEICHER TITEL ERSETZT“ in `board-assistant.service.ts`.
 
+### Nach der ersten Messung – die Reihenfolge der Felder
+
+1. Mit „bis 20.12., für Murat“ kam das Datum an, mit „für Murat, bis 20.12.“ nicht. Was hat die
+   Reihenfolge im Satz mit dem Schema zu tun?
+   *Nachlesen:* Kommentar „JEDES FELD IST PFLICHT“ in `backend/src/ai/anthropic-werkzeug-schema.ts`.
+2. Warum darf ein Pflichtfeld hier nicht einfach Pflicht sein, sondern muss `null` erlauben?
+   *Nachlesen:* `erlaubtNull` in derselben Datei.
+3. *(Verworfene Alternative)* Warum nicht einfach `zustaendig` vor `faelligAm` setzen?
+
 ### Antworten zu Scheibe 1
 
 **1. Verlauf im Client.** Weil der Verlauf Teile enthält, die nur der Anbieter versteht und die
@@ -1536,3 +1545,29 @@ nach. Würde der zweite Aufruf abgewiesen, bliebe die Karte ohne Datum. So erset
 die ältere, das Modell erfährt es im Ergebnis, und der Nutzer sieht eine Karte statt zwei. Gleich
 heißt dabei: ohne Rücksicht auf Groß- und Kleinschreibung und Leerzeichen am Rand – ein Test benutzt
 genau so einen Unterschied, und eine Mutationsprobe zeigt, dass er ihn braucht.
+
+### Antworten nach der ersten Messung – die Reihenfolge der Felder
+
+**1. Das Modell schreibt in der Reihenfolge des Schemas.** Im strikten Modus erzeugt das Modell die
+Eingabe eines Werkzeugs so, dass sie garantiert zum Schema passt. In zwei Fragen in Produktion zeigte
+sich: Steht im Satz der Name vor dem Datum, fehlt das Datum. Im Schema stand `faelligAm` vor
+`zustaendig`, beide optional. Die Erklärung, die beide Beobachtungen deckt: Das Modell schreibt die
+Felder in Schema-Reihenfolge, und wer `zustaendig` schon geschrieben hat, kommt an das davor
+stehende optionale `faelligAm` nicht mehr heran. Ehrlich dazu: Das ist **beobachtet, nicht
+dokumentiert**. Die Anthropic-Dokumentation nennt keine Feldreihenfolge. Belegt sind zwei Fragen in
+Produktion und fünf vorherige Fehlschläge mit derselben Satzstellung. Dazu passt, dass das Modell
+danach selbst schrieb, es habe den Termin „nicht mit übergeben“ – es sah seine eigene Eingabe.
+
+**2. Pflicht ohne `null` zwingt zum Erfinden.** Die Reparatur macht im Schema an Anthropic jedes
+Feld zur Pflicht. Dann muss das Modell an jedem Feld vorbei und dort entscheiden. Wäre `faelligAm`
+aber Pflicht **ohne** `null`, müsste das Modell bei „Leg an: Login reparieren“ ein Datum liefern,
+das niemand genannt hat. Deshalb erlaubt jedes optionale Feld `null` (`.nullish()` in Zod), und
+`alsWerkzeugSchema` lehnt ein optionales Feld ohne `null` ab, mit einer Meldung, die sagt, was zu
+tun ist. Zod nimmt beides an, fehlend und `null`: Die API garantiert die Form, Zod die Feinheiten.
+
+**3. Umsortieren verschiebt das Problem nur.** Stünde `zustaendig` vor `faelligAm`, ginge „für
+Murat, bis 20.12.“ durch – und „bis 20.12., für Murat“ verlöre den Namen. Die Ursache ist nicht die
+Reihenfolge, sondern dass ein Feld übersprungen werden **kann**.
+
+**Noch offen:** Die Reparatur ist in Tests abgesichert, aber nicht in Produktion bestätigt. Die
+Probe nach dem Deploy: dieselbe Frage mit Name vor Datum, und im Log `ok(datum_ok,zustaendig_ok)`.

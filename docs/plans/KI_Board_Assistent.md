@@ -326,9 +326,17 @@ Die zwei Regeln, auf die sich alles zurückführen lässt:
       Zuständig), nicht nur „angezeigt“.
     - **Gleicher Titel ersetzt** den früheren Vorschlag derselben Frage, statt eine zweite Karte zu
       erzeugen; zählt nicht gegen die Grenze von drei.
-    - **Die Ursache des fehlenden Datums ist noch offen.** Die Kennung im Log wird sie beim nächsten
-      Versuch zeigen: `datum_fehlt` (Modell schickt keins), `datum_vergangen` (falsches Jahr) oder
-      `ungueltig(faelligAm)` (falsches Format).
+    - **Ursache gefunden, durch zwei Fragen in Produktion:** „Leg an: X, bis 20.12., für Murat“ kam
+      **mit** Datum an, „Leg an: X 2, für Murat, bis 20.12.“ **ohne**. Im Schema stand `faelligAm`
+      vor `zustaendig`, beide optional. Beobachtet, nicht dokumentiert: Im strikten Modus schreibt
+      das Modell die Felder in Schema-Reihenfolge; ein optionales Feld vor einem bereits
+      geschriebenen ist übersprungen.
+    - **Reparatur:** Im Schema an Anthropic ist **jedes Feld Pflicht**, „nichts“ heißt `null`
+      (`.nullish()` in Zod). `alsWerkzeugSchema` lehnt ein optionales Feld ohne `null` ab – sonst
+      müsste das Modell einen Wert erfinden. Gilt für beide Werkzeuge. Verworfen: Felder
+      umsortieren (verschiebt das Problem nur).
+    - **Noch nicht in Produktion bestätigt.** Prüfung nach dem Deploy: dieselbe Frage mit Name vor
+      Datum, und die Logzeile muss `ok(datum_ok,zustaendig_ok)` zeigen.
 
 ## Scheibe 5 – Doku und Betrieb
 

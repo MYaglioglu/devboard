@@ -235,6 +235,19 @@ Board-Assistent, Diagnose und Dubletten (10.12.2026):
 | Log-Kennung mit Zod-Meldung statt nur dem Feld | 2: Unit „nur das Feld“, E2E „nur das Feld, nicht den Wert“ | **genau diese 2** |
 | Titelvergleich exakt statt ohne Groß-/Kleinschreibung und Rand | 1 E2E: „ersetzt“ (Titel unterscheiden sich darin) | **genau dieser** |
 
+Board-Assistent, jedes Feld Pflicht mit `null` (10.12.2026):
+
+| Entfernt | Vorhergesagt | Rot geworden |
+|---|---|---|
+| `required` wieder nur aus Zod | 3 Unit: „optionale Felder zur Pflicht“, je Werkzeug „jedes Feld Pflicht“ | **genau diese 3** |
+| `faelligAm` in `aufgabeVorschlagen` wieder `.optional()` | 2 Unit: beide Schematests von `aufgabeVorschlagen` | **genau diese 2** |
+| Prüfung „optional ohne null“ abgeschaltet | 1 Unit: „lehnt optionales Feld ohne null ab“ | **genau dieser** |
+| `status` in `aufgabenSuchen` wieder `.optional()` | 2 Unit, 1 E2E „sucht mit null“ | **genau diese 3** |
+
+Warum ein eigener Schematest für die echten Werkzeuge: Die E2E-Tests laufen mit dem Fake-Client, und
+der ruft `alsWerkzeugSchema` nie auf. Ein `.optional()` in einem Werkzeug fiele sonst erst beim ersten
+Aufruf in Produktion auf – der Start des Backends prüft die Schemas nicht.
+
 Die Log-Tests prüfen zweierlei: dass die Kennung **da** ist (`ok(datum_fehlt)`), und dass weder der
 Titel noch ein Datum in der Zeile steht. Für das Datum ein Muster (`\d{4}-\d{2}-\d{2}`) statt des
 Suitejahrs – eine Dauer wie `dauerMs=9123` enthielte sonst zufällig dieselben Ziffern.
