@@ -104,13 +104,15 @@ describe('BoardAssistent', () => {
     });
 
     it('zeigt statt des Feldes den Demo-Hinweis, wenn nichts mehr bleibt', () => {
-      status = { data: { aktiv: true, demo: { verbleibend: 0, gesamt: 3 } } };
+      // 7: weder die alte (3) noch die neue Vorgabe (10). So zeigt der Test,
+      // dass die Zahl im Satz vom Server kommt und nicht im Frontend steht.
+      status = { data: { aktiv: true, demo: { verbleibend: 0, gesamt: 7 } } };
 
       zeichne();
 
       expect(screen.queryByLabelText('Deine Frage')).not.toBeInTheDocument();
       expect(
-        screen.getByText(/auf 3 Fragen begrenzt\. Alles andere kannst du/),
+        screen.getByText(/auf 7 Fragen begrenzt\. Alles andere kannst du/),
       ).toBeInTheDocument();
     });
   });

@@ -25,9 +25,16 @@ const frageSchema = z.object({
 
 type FrageFormular = z.infer<typeof frageSchema>;
 
-/** Wortlaut wie im Plan; die ZAHL kommt vom Server, der Satz von hier. */
-const DEMO_ERSCHOEPFT =
-  'Das ist ein Demoprojekt – der Assistent ist hier auf 3 Fragen begrenzt. Alles andere kannst du weiter ausprobieren.';
+/**
+ * Wortlaut wie im Plan; die ZAHL kommt vom Server, der Satz von hier.
+ *
+ * Bis zum 10.12.2026 stand hier eine feste 3 - der Kommentar behauptete also
+ * schon, was der Code nicht tat. Aufgefallen ist es erst, als die Grenze nach
+ * der Messung auf 10 stieg (ADR-023): Der Zaehler haette "noch 0 von 10"
+ * gezeigt und der Satz darunter "auf 3 Fragen begrenzt".
+ */
+const demoErschoepft = (gesamt: number) =>
+  `Das ist ein Demoprojekt – der Assistent ist hier auf ${gesamt} Fragen begrenzt. Alles andere kannst du weiter ausprobieren.`;
 
 const formatiereTag = (tag: string) =>
   // Mittag statt Mitternacht: Ein Tag `JJJJ-MM-TT` als Mitternacht gelesen
@@ -117,7 +124,7 @@ export function BoardAssistent({
 
       {erschoepft ? (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          {DEMO_ERSCHOEPFT}
+          {demoErschoepft(demo.gesamt)}
         </p>
       ) : (
         <form onSubmit={absenden} className="flex flex-col gap-2" noValidate>
