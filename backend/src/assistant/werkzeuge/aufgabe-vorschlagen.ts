@@ -82,10 +82,16 @@ export function aufgabeVorschlagen(prisma: PrismaService): Werkzeug {
     name: 'aufgabeVorschlagen',
     beschreibung:
       'Schlägt dem Nutzer eine neue Aufgabe im aktuellen Projekt vor. Speichert NICHT: ' +
-      'Der Nutzer sieht eine Karte und legt die Aufgabe selbst an. Höchstens drei Vorschläge je Frage.',
+      'Der Nutzer sieht eine Karte und legt die Aufgabe selbst an. Höchstens drei Vorschläge je Frage. ' +
+      'Ein zweiter Aufruf mit demselben Titel ersetzt den ersten – so lässt sich ein Vorschlag berichtigen.',
     schema: aufgabeVorschlagenSchema,
     async ausfuehren(eingabe, kontext) {
       const hinweise: string[] = [];
+      // Kennungen fuers Log (siehe `WerkzeugAusgabe.diagnose`). Die
+      // Faelligkeit bekommt IMMER eine - genau diese Frage war offen, als in
+      // Produktion "bis 20.12." ohne Datum auf der Karte ankam (10.12.2026):
+      // Hat das Modell keins geschickt, oder wurde es verworfen?
+      const diagnose: string[] = [];
 
       // ======================================================================
       // FAELLIGKEIT: GUELTIG UND NICHT IN DER VERGANGENHEIT
@@ -94,14 +100,16 @@ export function aufgabeVorschlagen(prisma: PrismaService): Werkzeug {
       // JJJJ-MM-TT laesst sich als Text vergleichen. Statt abzulehnen, faellt
       // nur das Datum weg - der Rest des Vorschlags ist ja brauchbar.
       let dueDate: string | null = null;
-      if (eingabe.faelligAm) {
-        if (eingabe.faelligAm < kontext.heute) {
-          hinweise.push(
-            `Die Fälligkeit ${eingabe.faelligAm} liegt in der Vergangenheit und wurde weggelassen.`,
-          );
-        } else {
-          dueDate = eingabe.faelligAm;
-        }
+      if (!eingabe.faelligAm) {
+        diagnose.push('datum_fehlt');
+      } else if (eingabe.faelligAm < kontext.heute) {
+        diagnose.push('datum_vergangen');
+        hinweise.push(
+          `Die Fälligkeit ${eingabe.faelligAm} liegt in der Vergangenheit und wurde weggelassen.`,
+        );
+      } else {
+        diagnose.push('datum_ok');
+        dueDate = eingabe.faelligAm;
       }
 
       // ======================================================================
@@ -132,13 +140,16 @@ export function aufgabeVorschlagen(prisma: PrismaService): Werkzeug {
         });
 
         if (treffer.length === 1) {
+          diagnose.push('zustaendig_ok');
           assigneeId = treffer[0].user.id;
           zustaendig = treffer[0].user.name;
         } else if (treffer.length === 0) {
+          diagnose.push('zustaendig_unbekannt');
           hinweise.push(
             `Kein Mitglied heißt „${eingabe.zustaendig}“; die Zuständigkeit bleibt offen.`,
           );
         } else {
+          diagnose.push('zustaendig_mehrdeutig');
           const namen = treffer
             .slice(0, MAX_GENANNTE_NAMEN)
             .map((t) => t.user.name)
@@ -164,9 +175,22 @@ export function aufgabeVorschlagen(prisma: PrismaService): Werkzeug {
         inhalt: JSON.stringify({
           ergebnis:
             'Dem Nutzer zur Bestätigung angezeigt. Gespeichert ist noch nichts.',
+          // ==================================================================
+          // WAS AUF DER KARTE STEHT - NICHT, WAS DAS MODELL GESCHICKT HAT
+          // ==================================================================
+          // In Produktion schrieb das Modell "fällig am 20.12.", waehrend die
+          // Karte "Fällig: –" zeigte. Es kannte nur seine eigene Eingabe.
+          // Jetzt sieht es das Ergebnis und kann es berichtigen. Ohne
+          // Nutzer-ID: Der Name genuegt, die ID braucht nur der Dialog.
+          angezeigt: {
+            titel: vorschlag.title,
+            faelligAm: vorschlag.dueDate,
+            zustaendig: vorschlag.zustaendig,
+          },
           hinweise,
         }),
         vorschlag,
+        diagnose,
       };
     },
   });
