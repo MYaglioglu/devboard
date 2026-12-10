@@ -471,9 +471,11 @@ Schritte, Ergebnis) und schreibt sie in die Doku – ohne Key, ohne Zugriff auf 
 - [x] Werkzeugeingaben mit Zod geprüft; Fehler gehen als Werkzeugergebnis ans Modell
 - [x] Schrittgrenze und Gesamtfrist getestet
 - [x] Demo-Grenze und globale Grenze getestet – auch der Bot-Fall (seit ADR-023: 10 und 1.000)
-- [ ] Bei Anthropic: kleines Guthaben, automatisches Aufladen aus, Ausgabenlimit gesetzt –
-      **teilweise:** 5 $ Guthaben und Auto-Reload aus (10.12.2026). Ein eigenes monatliches
-      Ausgabenlimit ist nicht bestätigt; bis dahin ist das Guthaben die Grenze.
+- [x] Bei Anthropic: kleines Guthaben, automatisches Aufladen aus, Ausgabenlimit gesetzt –
+      **entschieden am 10.12.2026:** 5 $ Guthaben, Auto-Reload aus, **kein** zusätzliches
+      Monatslimit. Ohne Auto-Reload ist das Guthaben selbst die harte Grenze – mehr als
+      eingezahlt kann nicht verbraucht werden. Ein Monatslimit wird erst nötig, wenn
+      Auto-Reload je eingeschaltet wird.
 - [x] EU-Frage im ADR offen benannt, EU-Routing als nicht gebaut markiert (ADR-022, Punkt 8;
       Kapitel 21, L14)
 - [x] Alle Tests grün, keine echten API-Aufrufe in CI

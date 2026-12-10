@@ -136,7 +136,7 @@ nur, **was** schützt und **wo** es steht:
 | ~~Keine Aufbewahrungsfrist für `webhook_deliveries`~~ | **umgesetzt in Scheibe 5.7** – siehe unten | 16.08.2026 |
 | Das Abräumen läuft nicht von selbst | Ohne Scheduler muss es angestoßen werden | Sprint 6 |
 | Board-Assistent: kein EU-Routing | Fragen und Werkzeugergebnisse werden außerhalb der EU verarbeitet | vor jeder EU-Zusage |
-| Board-Assistent: monatliches Ausgabenlimit bei Anthropic nicht bestätigt | Grenze ist nur das Guthaben (5 $, Auto-Reload aus) | offen |
+| ~~Board-Assistent: monatliches Ausgabenlimit bei Anthropic nicht bestätigt~~ | **entschieden 10.12.2026:** kein Monatslimit nötig, solange Auto-Reload aus ist – das Guthaben (5 $) ist die harte Grenze. Wird Auto-Reload eingeschaltet, gehört ein Monatslimit dazu. | 10.12.2026 |
 | Board-Assistent: Key läuft nach rund 30 Tagen ab | Ohne neuen Key 503, Feld verschwindet – kein Datenrisiko, aber ein Ausfall | etwa Anfang Januar 2027 |
 
 Der erste Punkt ist der wichtigste und der am leichtesten zu vergessen: Eine
