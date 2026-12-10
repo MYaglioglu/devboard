@@ -1482,5 +1482,13 @@ ineinander:
 > fasst das Modell zusammen, was es gemeint hat.
 
 **Was sich geändert hat.** Kennungen je Werkzeugaufruf im Log, `angezeigt` im Werkzeugergebnis,
-gleicher Titel ersetzt. Die Ursache selbst ist noch offen; der nächste Versuch in Produktion zeigt
-sie im Log.
+gleicher Titel ersetzt.
+
+**Die Ursache** fand sich noch am selben Tag, nicht im Log, sondern durch zwei Fragen mit
+vertauschter Satzstellung: Name vor Datum ⇒ kein Datum. Im strikten Modus waren beide Felder
+optional; das Modell schreibt in Schema-Reihenfolge und überspringt ein optionales Feld, an das es
+nicht mehr zurückkommt (beobachtet, nicht dokumentiert). Jetzt ist jedes Feld Pflicht und darf
+`null` sein.
+
+> **Eine Vermutung ist billiger zu prüfen als zu belegen.** Zwei gezielte Fragen mit vertauschter
+> Satzstellung haben entschieden, was ohne sie eine Diskussion über Log-Kennungen geworden wäre.
