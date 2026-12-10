@@ -4,20 +4,37 @@ import { alsWerkzeugSchema } from './anthropic-werkzeug-schema';
 
 describe('alsWerkzeugSchema', () => {
   it('liefert ein Objekt mit required und additionalProperties: false', () => {
-    const schema = alsWerkzeugSchema(
-      z.object({ text: z.string(), zustaendig: z.string().optional() }),
-    );
+    const schema = alsWerkzeugSchema(z.object({ text: z.string() }));
 
     expect(schema.type).toBe('object');
     expect(schema.required).toEqual(['text']);
     expect(schema.additionalProperties).toBe(false);
   });
 
-  it('setzt ein leeres required, wenn alle Felder optional sind', () => {
-    // Zod laesst `required` dann weg - der strikte Modus verlangt es aber.
-    const schema = alsWerkzeugSchema(z.object({ text: z.string().optional() }));
+  it('macht auch optionale Felder zur Pflicht, in der Reihenfolge des Schemas', () => {
+    // Der Fehler aus Produktion: Ein optionales Feld VOR einem genannten
+    // wurde uebersprungen. Als Pflichtfeld mit null muss das Modell an
+    // jedem vorbei und dort entscheiden.
+    const schema = alsWerkzeugSchema(
+      z.object({
+        titel: z.string(),
+        faelligAm: z.iso.date().nullish(),
+        zustaendig: z.string().nullish(),
+      }),
+    );
 
-    expect(schema.required).toEqual([]);
+    expect(schema.required).toEqual(['titel', 'faelligAm', 'zustaendig']);
+    expect(schema.properties.faelligAm).toMatchObject({
+      anyOf: expect.arrayContaining([{ type: 'null' }]) as unknown,
+    });
+  });
+
+  it('lehnt ein optionales Feld ohne null ab, statt das Modell zum Erfinden zu zwingen', () => {
+    // Als Pflichtfeld ohne null muesste das Modell ein Datum liefern, das
+    // der Nutzer nie genannt hat. Das faellt beim Start auf, nicht im Betrieb.
+    expect(() =>
+      alsWerkzeugSchema(z.object({ faelligAm: z.iso.date().optional() })),
+    ).toThrow(/faelligAm.*nullish/);
   });
 
   it('entfernt Angaben, die der strikte Modus nicht versteht', () => {

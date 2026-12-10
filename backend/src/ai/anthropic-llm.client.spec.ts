@@ -76,7 +76,7 @@ const denkblock: Anthropic.ThinkingBlock = {
 const WERKZEUG = {
   name: 'aufgabenSuchen',
   description: 'Sucht Aufgaben in diesem Projekt.',
-  inputSchema: z.object({ text: z.string().min(2).optional() }),
+  inputSchema: z.object({ text: z.string().min(2).nullish() }),
 };
 
 function aufbau(antwort: Anthropic.Message | Error) {

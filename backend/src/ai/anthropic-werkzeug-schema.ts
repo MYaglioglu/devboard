@@ -26,6 +26,26 @@ import { z } from 'zod';
  *
  * Gilt fuer Anthropic. Ein anderer Anbieter haette andere Grenzen - deshalb
  * steht der Anbieter im Dateinamen.
+ *
+ * ============================================================================
+ * JEDES FELD IST PFLICHT - "NICHTS" HEISST null (10.12.2026)
+ * ============================================================================
+ * In Produktion kam "Leg an: X, fuer Murat, bis 20.12." fuenfmal ohne Datum
+ * an, "Leg an: X, bis 20.12., fuer Murat" mit Datum. Im Schema stand
+ * `faelligAm` VOR `zustaendig`, beide optional. Beobachtet (nicht
+ * dokumentiert): Im strikten Modus schreibt das Modell die Felder in der
+ * Reihenfolge des Schemas. Wer zuerst den Namen schreibt, hat das optionale
+ * Datum davor schon uebersprungen - und kommt nicht mehr zurueck.
+ *
+ * Deshalb steht hier jedes Feld in `required`. Ein Feld, das im Zod-Schema
+ * optional ist, muss `null` erlauben (`.nullish()` statt `.optional()`):
+ * Dann muss das Modell an JEDEM Feld vorbei und dort "Wert oder null"
+ * entscheiden. Ueberspringen geht nicht mehr.
+ *
+ * Ein optionales Feld OHNE null wird beim Start abgelehnt. Sonst zwaenge das
+ * Pflichtfeld das Modell, einen Wert zu erfinden - etwa ein Datum, das der
+ * Nutzer nie genannt hat. Verworfen: die Felder umzusortieren. Das verschiebt
+ * das Problem nur ("bis 20.12., fuer Murat" verloere dann den Namen).
  */
 
 /** Angaben, die der strikte Modus nicht versteht. Werden auf jeder Ebene entfernt. */
@@ -63,15 +83,42 @@ export function alsWerkzeugSchema(schema: z.ZodType): WerkzeugSchema {
     );
   }
 
+  const properties = istObjekt(json.properties) ? json.properties : {};
+  const pflicht = new Set(
+    Array.isArray(json.required)
+      ? json.required.filter((x): x is string => typeof x === 'string')
+      : [],
+  );
+  for (const [feld, teil] of Object.entries(properties)) {
+    if (!pflicht.has(feld) && !erlaubtNull(teil)) {
+      throw new Error(
+        `Feld "${feld}" ist optional, erlaubt aber kein null. Im strikten Modus .nullish() statt .optional() verwenden.`,
+      );
+    }
+  }
+
   return {
     ...json,
     type: 'object',
-    properties: istObjekt(json.properties) ? json.properties : {},
-    required: Array.isArray(json.required)
-      ? json.required.filter((x): x is string => typeof x === 'string')
-      : [],
+    properties,
+    // ALLE Felder, in der Reihenfolge des Schemas - siehe oben.
+    required: Object.keys(properties),
     additionalProperties: false,
   };
+}
+
+/** Ob ein Teilschema `null` zulaesst: `type: 'null'`, als Liste oder in `anyOf`. */
+function erlaubtNull(teil: unknown): boolean {
+  if (!istObjekt(teil)) {
+    return false;
+  }
+  if (
+    teil.type === 'null' ||
+    (Array.isArray(teil.type) && teil.type.includes('null'))
+  ) {
+    return true;
+  }
+  return Array.isArray(teil.anyOf) && teil.anyOf.some(erlaubtNull);
 }
 
 function bereinige(wert: unknown): unknown {

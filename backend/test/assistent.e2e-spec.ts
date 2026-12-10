@@ -1003,6 +1003,55 @@ describe('Board-Assistent (e2e)', () => {
       },
     );
 
+    it('nimmt null fuer jedes leere Feld an - so schickt es der strikte Modus jetzt', async () => {
+      // Seit jedes Feld Pflicht ist, kommt "nichts" als null statt als
+      // fehlendes Feld. Die Karte muss trotzdem genauso aussehen.
+      drehbuch(
+        schlaegtVor({
+          titel: 'Mit lauter null',
+          beschreibung: null,
+          akzeptanzkriterien: null,
+          status: null,
+          faelligAm: tag('01', '20'),
+          zustaendig: 'Max',
+        }),
+        antwortet('…'),
+      );
+
+      const antwort = await frage(
+        'Leg an: Mit lauter null, für Max, bis 20.1.',
+      ).expect(200);
+
+      expect((antwort.body as VorschlagAntwort).vorschlaege[0]).toMatchObject({
+        title: 'Mit lauter null',
+        description: null,
+        akzeptanzkriterien: [],
+        status: 'TODO',
+        dueDate: tag('01', '20'),
+        zustaendig: 'Max Muster',
+      });
+    });
+
+    it('sucht mit null in jedem Filter wie ohne Filter', async () => {
+      drehbuch(
+        sucht({
+          text: null,
+          status: null,
+          zustaendig: null,
+          faelligVon: null,
+          faelligBis: null,
+        }),
+        antwortet('…'),
+      );
+
+      await frage('Was gibt es?').expect(200);
+
+      expect(modell.aufrufe[1].werkzeugergebnisse[0].isError ?? false).toBe(
+        false,
+      );
+      expect(ersteSuche().treffer.length).toBeGreaterThan(0);
+    });
+
     it('nennt bei ungueltiger Eingabe nur das Feld, nicht den Wert', async () => {
       drehbuch(
         schlaegtVor({ titel: 'Mit Unsinn', faelligAm: '20.12. Zebra' }),
