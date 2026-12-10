@@ -1492,3 +1492,28 @@ nicht mehr zurückkommt (beobachtet, nicht dokumentiert). Jetzt ist jedes Feld P
 
 > **Eine Vermutung ist billiger zu prüfen als zu belegen.** Zwei gezielte Fragen mit vertauschter
 > Satzstellung haben entschieden, was ohne sie eine Diskussion über Log-Kennungen geworden wäre.
+
+## 2026-12-10 – Ein Zeitzonen-Test, der in der CI anders gerechnet hätte als hier
+
+**Was passiert ist.** Der Test für `aufTagVerschoben` sollte die Zeitumstellung erzwingen und setzte
+dafür in `beforeAll` die Zone auf `Europe/Berlin`. Die Termine standen aber als **Konstanten** im
+`describe`-Block: `const termin = new Date(2026, 9, 24, 14, 0)`. Lokal grün – der Rechner steht
+ohnehin in Berlin.
+
+**Warum es falsch war.** `new Date(jahr, monat, …)` wird in der Zone ausgewertet, die gilt, **wenn die
+Zeile läuft**. Konstanten im `describe` laufen beim Einlesen der Datei, also **vor** `beforeAll`. In
+der CI (UTC) wäre der Termin 14:00 UTC gewesen, nach dem Umschalten also 16:00 Berliner Zeit – und
+„behält 14:00“ wäre rot geworden, ohne dass der Code einen Fehler hat.
+
+**Wie es auffiel.** Beim Durchlesen vor dem Commit, nicht durch die CI. Bestätigt durch Läufe unter
+`TZ=UTC`, `Europe/Berlin` und `America/New_York`; seitdem sind die Daten Funktionen.
+
+Ein zweiter Fehlversuch derselben Scheibe: Der Komponententest wartete auf die Ansage „Abgabe
+aufgenommen.“. In jsdom ist jede Zelle 0 × 0 Pixel groß, der Termin liegt sofort „über“ einer davon,
+und dnd-kit ersetzt die Ansage im selben Augenblick durch „Über Montag, …“. Der Test prüft jetzt den
+sichtbaren Zustand (blasse Kachel).
+
+**Das Learning.**
+
+> **Wer in einem Test die Umgebung umstellt, muss wissen, welche Zeilen davor laufen.** Ein Test, der
+> nur in der Zeitzone des Entwicklers grün ist, prüft den Entwickler, nicht den Code.

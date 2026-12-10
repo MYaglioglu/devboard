@@ -3932,3 +3932,45 @@ offen benannt; für ein Produkt mit EU-Zusage nicht übertragbar. Ein Anbieter, 
 eigenen Vertrag. Und keine systematische Qualitätsbewertung: 13 Fragen in Produktion sind eine
 Erprobung, kein Eval. Den nächsten Schritt würde ich dort machen – eine feste Fragensammlung mit
 erwarteten Ergebnissen, die bei jeder Änderung am Prompt läuft.
+
+## Kalender: Termin ziehen (K.4)
+
+### 228. Ihr Board verschiebt mit `version` und antwortet bei Konflikten mit 409. Der Kalender schickt keine Version. Warum nicht?
+
+Weil die beiden Werte verschieden sind. Eine Board-Position ist **relativ**: Der Client berechnet sie
+zwischen zwei Nachbarn. Hat jemand die Nachbarn inzwischen bewegt, rechnet er auf einem Stand, den es
+nicht mehr gibt, und die Reihenfolge wird still falsch. Ein Termin ist **absolut**: „17.12., 14:00“
+bedeutet dasselbe, egal was vorher passiert ist. Ziehen zwei Leute gleichzeitig, gewinnt der letzte,
+und beide sehen nach dem Neuladen, wo der Termin liegt. Nichts ist verdorben, der andere zieht ihn
+notfalls noch einmal. Meine Regel: sperren, wenn ein Konflikt Daten zerstört, „der letzte gewinnt“,
+wenn er nur eine Wiederholung kostet. Dazu schickt der PATCH **nur** `dueDate` – so überschreibt das
+Ziehen keinen Titel, den jemand gleichzeitig geändert hat.
+
+### 229. Ein Termin um 14:00 wird drei Tage weitergezogen. Wie rechnen Sie das neue Datum aus?
+
+Nicht mit „+ 3 × 24 Stunden“. Liegt dazwischen eine Zeitumstellung, hat ein Tag 23 oder 25 Stunden,
+und aus 14:00 wird 13:00 oder 15:00. Gezogen hat der Nutzer aber einen Termin, keine Dauer. Ich setze
+deshalb in **Ortszeit** zusammen: Jahr, Monat, Tag vom Ziel, Stunde und Minute vom alten Termin. Was
+das in UTC heißt, entscheidet `new Date(...)` je nach Tag selbst. Der Test setzt die Zone dafür
+ausdrücklich auf `Europe/Berlin` – die CI läuft in UTC, dort gäbe es keine Umstellung, und der Test
+wäre auch mit der falschen Rechnung grün. Er prüft deshalb zuerst die Voraussetzung, dass zwischen
+den Tagen wirklich eine liegt.
+
+### 230. Was genau passiert bei Ihrem optimistischen Update, wenn das Speichern scheitert?
+
+Drei Rückrufe in TanStack Query. `onMutate` bricht laufende Kalender-Abfragen ab – sonst käme eine
+alte Antwort nach der Vorschau an und schriebe den alten Tag zurück –, sichert den Stand und setzt das
+neue Datum. `onError` spielt den gesicherten Stand zurück. `onSettled` lädt in beiden Fällen neu, weil
+der Server das letzte Wort hat. Die Besonderheit im Kalender: Ich sichere **alle** zwischengespeicherten
+Monate, nicht nur den sichtbaren, denn ein Termin am 30.11. steht auch als Vorlauftag im
+Dezember-Raster. Der Nutzer bekommt eine Meldung, die sagt, dass es nicht geklappt hat **und** wo der
+Termin jetzt steht – ein Termin, der kommentarlos zurückspringt, sähe aus wie ein Fehler der Oberfläche.
+
+### 231. Ist Ihr Drag & Drop barrierefrei?
+
+So weit, wie ich es prüfen konnte. Die Tastatur geht: Leertaste nimmt auf, die Pfeiltasten springen
+um eine Zelle, Leertaste oder Enter legt ab, Escape bricht ab. Enter nimmt bewusst **nicht** auf,
+weil die Kachel ein Link ist und Enter dort „öffnen“ heißt. Die Kachel bleibt ein Link; ich übernehme
+von dnd-kit nur die Beschreibung, nicht `role="button"`. Die Ansagen für Screenreader sind deutsch und
+nennen Titel und ausgeschriebenen Tag statt interner Kennungen. Was ich nicht habe: einen Test mit
+einem echten Screenreader. Geprüft sind die Texte und die Tastenwege – im Test und im Browser.

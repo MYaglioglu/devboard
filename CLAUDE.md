@@ -116,7 +116,7 @@ neu laden.
 ## Stand
 
 **Sprint 0 bis 5 abgeschlossen, 6 und 7 teilweise, Sprint 8 läuft** (Stand 10.12.2026).
-**924 Tests** (320 Backend-Unit, 305 Backend-E2E, 299 Frontend; gezählt am 10.12.2026), CI grün,
+**937 Tests** (320 Backend-Unit, 305 Backend-E2E, 312 Frontend; gezählt am 10.12.2026), CI grün,
 `main` geschützt.
 
 - **Auth** vollständig: Registrierung, Login, Refresh-Rotation mit Wiederverwendungs-Erkennung,
@@ -137,12 +137,14 @@ neu laden.
 - **Deployment und Demo-Zugang** (Sprint 6/7, teilweise): dreigeteilter Betrieb nach
   **Schadenshöhe** statt Bequemlichkeit (ADR-016), `POST /auth/demo` legt je Besucher eine
   gefüllte Organisation an und räumt beim nächsten Start auf (ADR-020).
-- **Kalender** (Sprint 8, Scheiben K.1 bis K.3): halboffener Zeitraum, auf 92 Tage begrenzt,
+- **Kalender** (Sprint 8, Scheiben K.1 bis K.4): halboffener Zeitraum, auf 92 Tage begrenzt,
   `organizationId` auf `tasks` denormalisiert – **nachdem die Messung die vorige Entscheidung
   widerlegt hat** (ADR-021). Seite `/kalender` mit `monatsraster()` als reiner Funktion, Klick auf
   einen Tag legt eine Aufgabe an – Projekt, Titel, Datum **mit Uhrzeit**, Zuständiger. Damit sind
   `dueDate` und `assigneeId` zum ersten Mal im Frontend erreichbar; beide lagen seit Sprint 3 im
-  Backend und kamen nur in Tests vor.
+  Backend und kamen nur in Tests vor. Seit K.4 lassen sich Termine per Maus oder Tastatur auf einen
+  anderen Tag ziehen – optimistisch mit Rollback, **ohne** `version`, weil ein Termin absolut ist und
+  eine Board-Position relativ; die Uhrzeit bleibt in Ortszeit auch über die Zeitumstellung.
 - **Board-Assistent** (ADR-022, Scheiben 1 bis 4): „Frag dein Board“ auf der Projektseite,
   selbstgeschriebene Agent-Schleife mit `aufgabenSuchen` (liest) und `aufgabeVorschlagen` (speichert
   **nicht** – Karte, „Übernehmen“, Anlegen-Dialog), Verbrauchszählung je Mandant in `ai_usage`.
@@ -160,10 +162,8 @@ neu laden.
 **Das Projekt ist vorzeigbar.** Alles Weitere steigert die Qualität, ist aber keine Voraussetzung
 mehr für ein Bewerbungsgespräch.
 
-**Als Nächstes: Sprint 8 ab Scheibe K.4** – einen Termin per Drag auf einen anderen Tag ziehen,
-optimistisch mit Rollback. dnd-kit liegt vom Board bereits vor; die Frage daneben ist, warum das
-Board eine `version` braucht und der Kalender nicht. Danach K.5 (Wochenleiste über dem Feed) und
-K.6 (ADR zur Zeitzonen-Aufteilung).
+**Als Nächstes: Sprint 8 ab Scheibe K.5** – Wochenleiste über dem Feed auf dem Dashboard, filtert
+nach Datum. Danach K.6 (ADR zur Zeitzonen-Aufteilung, Doku, Interviewfragen, Handbuch).
 
 **Der Board-Assistent ist in Produktion eingeschaltet** (10.12.2026, von Murat nach der Checkliste
 im Plan). Notbremse: 5 $ Guthaben, Auto-Reload aus. Der Key läuft nach rund 30 Tagen ab – dann in der

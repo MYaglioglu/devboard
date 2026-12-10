@@ -403,9 +403,14 @@ zusammengesetzten Fremdschlüssel · reine Rechnung getrennt von der Anzeige (`m
 - [x] K.2 Seite `/kalender`: `monatsraster()` als reine Funktion mit Tests, Termine in den Tagen (07.09.2026)
 - [x] K.3 Klick auf einen Tag ⇒ Aufgabe anlegen: Projekt, Titel, Datum **mit Uhrzeit**,
       **Zuständiger** – beide Felder gab es im Backend seit Sprint 3 und im Frontend nicht (08.09.2026)
-- [ ] K.4 Termin per Drag auf einen anderen Tag ziehen, optimistisch mit Rollback
+- [x] K.4 Termin per Drag auf einen anderen Tag ziehen, optimistisch mit Rollback – Maus und
+      Tastatur, Uhrzeit bleibt auch über die Zeitumstellung, nur `dueDate` ohne `version` (10.12.2026)
 - [ ] K.5 Wochenleiste über dem Feed auf dem Dashboard, filtert nach Datum
 - [ ] K.6 ADR zur Zeitzonen-Aufteilung, Doku, Interviewfragen, Handbuch
+
+**Stand 10.12.2026:** K.1 bis K.4 sind auf `main`. Termine lassen sich per Maus oder Tastatur auf
+einen anderen Tag ziehen; scheitert das Speichern, springt der Termin zurück und eine Meldung sagt
+es. Offen sind K.5 und K.6.
 
 **Stand 14.10.2026:** K.1 bis K.3 sind auf `main`. Der Kalender ist lesend **und** schreibend –
 sichtbar unter `/kalender`, ein Klick auf einen freien Tag legt eine Aufgabe mit Termin an.
