@@ -47,6 +47,11 @@ interface VorschlagAntwort {
 }
 interface VorschlagErgebnis {
   ergebnis: string;
+  angezeigt: {
+    titel: string;
+    faelligAm: string | null;
+    zustaendig: string | null;
+  };
   hinweise: string[];
 }
 interface SuchErgebnis {
@@ -794,10 +799,16 @@ describe('Board-Assistent (e2e)', () => {
           zustaendig: 'Max Muster',
         },
       ]);
-      // Das Modell erfaehrt nur, DASS angezeigt wurde - keine Nutzer-ID.
+      // Das Modell erfaehrt, DASS angezeigt wurde und WAS auf der Karte
+      // steht - mit dem aufgeloesten Namen, aber ohne Nutzer-ID.
       expect(ersterVorschlag()).toEqual({
         ergebnis:
           'Dem Nutzer zur Bestätigung angezeigt. Gespeichert ist noch nichts.',
+        angezeigt: {
+          titel: 'Login bricht bei Sonderzeichen ab',
+          faelligAm: tag('01', '22'),
+          zustaendig: 'Max Muster',
+        },
         hinweise: [],
       });
       expect(modell.aufrufe[1].werkzeugergebnisse[0].content).not.toContain(
@@ -851,6 +862,11 @@ describe('Board-Assistent (e2e)', () => {
           erwartet && tag('01', erwartet),
         );
         expect(ersterVorschlag().hinweise).toHaveLength(hinweis ? 1 : 0);
+        // Und das Modell sieht, was auf der Karte steht - bei "gestern"
+        // also KEIN Datum, nicht das, was es geschickt hat.
+        expect(ersterVorschlag().angezeigt.faelligAm).toBe(
+          erwartet && tag('01', erwartet),
+        );
       },
     );
 
@@ -924,6 +940,161 @@ describe('Board-Assistent (e2e)', () => {
     });
   });
 
+  describe('Datum und Dubletten (in Produktion gefunden, 10.12.2026)', () => {
+    const tag = (monat: string, t: string) => `${suitejahr}-${monat}-${t}`;
+
+    /** Die Zeile "Frage beantwortet" aus dem Log - waehrend der Frage mitgeschrieben. */
+    const logzeileBei = async (anfrage: () => Promise<unknown>) => {
+      const log = jest.spyOn(Logger.prototype, 'log');
+      try {
+        await anfrage();
+        return log.mock.calls
+          .map((aufruf: unknown[]) => String(aufruf[0]))
+          .find((z) => z.startsWith('Frage beantwortet'));
+      } finally {
+        log.mockRestore();
+      }
+    };
+
+    it('sagt dem Modell, dass die Karte KEIN Datum zeigt, wenn es keins geschickt hat', async () => {
+      drehbuch(schlaegtVor({ titel: 'Ohne Datum' }), antwortet('…'));
+
+      await frage('Leg an: Ohne Datum, bis 20.12.').expect(200);
+
+      // Genau der Fall aus Produktion: Das Modell behauptete ein Datum. Jetzt
+      // steht im Ergebnis, was der Nutzer wirklich sieht.
+      expect(ersterVorschlag()).toMatchObject({
+        angezeigt: { titel: 'Ohne Datum', faelligAm: null, zustaendig: null },
+      });
+    });
+
+    it.each([
+      ['kein Datum geschickt', {}, 'datum_fehlt'],
+      ['Datum in der Vergangenheit', { faelligAm: '01-14' }, 'datum_vergangen'],
+      ['Datum gueltig', { faelligAm: '01-20' }, 'datum_ok'],
+    ])(
+      'protokolliert ohne Inhalte, was mit dem Datum geschah: %s',
+      async (_fall, datum: { faelligAm?: string }, kennung) => {
+        drehbuch(
+          schlaegtVor({
+            titel: 'Geheimer Titel Zebra',
+            ...(datum.faelligAm && {
+              faelligAm: tag(
+                ...(datum.faelligAm.split('-') as [string, string]),
+              ),
+            }),
+          }),
+          antwortet('…'),
+        );
+
+        const zeile = await logzeileBei(() =>
+          frage('Leg an: Geheimer Titel Zebra').expect(200),
+        );
+
+        expect(zeile).toContain(
+          `werkzeuge=[aufgabeVorschlagen:ok(${kennung})]`,
+        );
+        // Die Kennung sagt, WAS geschah - nicht, worum es ging.
+        expect(zeile).not.toContain('Zebra');
+        // Kein Datum im Log - auch nicht das gueltige. Ein Muster statt des
+        // Suitejahrs: Eine Dauer wie dauerMs=9123 enthielte sonst zufaellig
+        // dieselben Ziffern.
+        expect(zeile).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+      },
+    );
+
+    it('nennt bei ungueltiger Eingabe nur das Feld, nicht den Wert', async () => {
+      drehbuch(
+        schlaegtVor({ titel: 'Mit Unsinn', faelligAm: '20.12. Zebra' }),
+        antwortet('…'),
+      );
+
+      const zeile = await logzeileBei(() =>
+        frage('Leg an mit Unsinn').expect(200),
+      );
+
+      expect(zeile).toContain(
+        'werkzeuge=[aufgabeVorschlagen:ungueltig(faelligAm)]',
+      );
+      expect(zeile).not.toContain('Zebra');
+    });
+
+    it('ersetzt einen Vorschlag mit gleichem Titel, statt eine zweite Karte zu zeigen', async () => {
+      // So kam es in Produktion: zwei Aufrufe im SELBEN Schritt, gleicher
+      // Titel. Hier liefert der zweite das Datum nach - und genau diese
+      // Fassung soll auf der Karte stehen.
+      drehbuch(
+        {
+          result: {
+            kind: 'tool_calls',
+            calls: [
+              {
+                id: 'd1',
+                name: 'aufgabeVorschlagen',
+                input: { titel: 'Einladung erneut senden' },
+              },
+              {
+                id: 'd2',
+                name: 'aufgabeVorschlagen',
+                input: {
+                  titel: 'einladung erneut senden ',
+                  faelligAm: tag('01', '20'),
+                },
+              },
+            ],
+          },
+        },
+        antwortet('…'),
+      );
+
+      const zeile = await logzeileBei(async () => {
+        const antwort = await frage('Leg an: Einladung erneut senden').expect(
+          200,
+        );
+        expect((antwort.body as VorschlagAntwort).vorschlaege).toHaveLength(1);
+        expect((antwort.body as VorschlagAntwort).vorschlaege[0].dueDate).toBe(
+          tag('01', '20'),
+        );
+      });
+
+      const [erstes, zweites] = modell.aufrufe[1].werkzeugergebnisse;
+      expect(erstes.isError ?? false).toBe(false);
+      expect(JSON.parse(zweites.content)).toMatchObject({
+        ergebnis:
+          'Ersetzt den früheren Vorschlag mit diesem Titel; der Nutzer sieht nur diese Fassung.',
+        angezeigt: { faelligAm: tag('01', '20') },
+      });
+      expect(zeile).toContain(
+        'werkzeuge=[aufgabeVorschlagen:ok(datum_fehlt),aufgabeVorschlagen:ok(datum_ok):ersetzt] vorschlaege=1',
+      );
+    });
+
+    it('zaehlt einen ersetzten Vorschlag nicht gegen die Grenze von drei', async () => {
+      drehbuch(
+        {
+          result: {
+            kind: 'tool_calls',
+            calls: ['A', 'A', 'B', 'C'].map((titel, n) => ({
+              id: `g${n}`,
+              name: 'aufgabeVorschlagen',
+              input: { titel: `Vorschlag ${titel}` },
+            })),
+          },
+        },
+        antwortet('…'),
+      );
+
+      const antwort = await frage('Leg an').expect(200);
+
+      expect(
+        (antwort.body as VorschlagAntwort).vorschlaege.map((v) => v.title),
+      ).toEqual(['Vorschlag A', 'Vorschlag B', 'Vorschlag C']);
+      expect(
+        modell.aufrufe[1].werkzeugergebnisse.every((e) => !e.isError),
+      ).toBe(true);
+    });
+  });
+
   describe('was der Assistent NICHT tut', () => {
     it('speichert nichts in tasks - auch nicht, wenn ein Titel es verlangt', async () => {
       const aufgabenVorher = await prisma.task.count({
@@ -958,7 +1129,7 @@ describe('Board-Assistent (e2e)', () => {
       log.mockRestore();
       const zeile = zeilen.find((z) => z.startsWith('Frage beantwortet'));
       expect(zeile).toMatch(
-        /^Frage beantwortet: ergebnis=OK schritte=2 tokens=200\/40 dauerMs=\d+ werkzeuge=\[aufgabenSuchen\] vorschlaege=0$/,
+        /^Frage beantwortet: ergebnis=OK schritte=2 tokens=200\/40 dauerMs=\d+ werkzeuge=\[aufgabenSuchen:ok\] vorschlaege=0$/,
       );
       expect(zeilen.join('\n')).not.toContain('Zebra');
       expect(zeilen.join('\n')).not.toContain('Login XYZ');

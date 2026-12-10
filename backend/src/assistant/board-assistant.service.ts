@@ -56,6 +56,33 @@ export interface AssistentStatus {
   demo: { verbleibend: number; gesamt: number } | null;
 }
 
+/**
+ * Zwei Titel gelten als gleich ohne Ruecksicht auf Gross- und Kleinschreibung
+ * und Leerzeichen am Rand - "Einladung erneut senden" und "einladung erneut
+ * senden " sind fuer den Nutzer dieselbe Karte.
+ */
+function gleicherTitel(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/**
+ * Setzt im JSON eines Werkzeugergebnisses das Feld `ergebnis` neu und laesst
+ * alles andere stehen (`angezeigt`, `hinweise`). Das JSON stammt vom eigenen
+ * Werkzeug, nicht vom Modell; ist es trotzdem kein Objekt, bleibt der Text
+ * unveraendert, statt die Schleife scheitern zu lassen.
+ */
+function mitErgebnis(inhalt: string, ergebnis: string): string {
+  try {
+    const daten: unknown = JSON.parse(inhalt);
+    if (typeof daten === 'object' && daten !== null) {
+      return JSON.stringify({ ...daten, ergebnis });
+    }
+  } catch {
+    // faellt durch
+  }
+  return inhalt;
+}
+
 /** Was nach einer Frage gebucht und geloggt wird. */
 interface Protokoll {
   schritte: number;
@@ -227,18 +254,49 @@ export class BoardAssistantService {
         case 'tool_calls': {
           const ergebnisse: LlmToolResult[] = [];
           for (const aufruf of result.calls) {
-            protokoll.werkzeuge.push(aufruf.name);
-            const { ergebnis, vorschlag } = await this.fuehreAus(
+            const { ergebnis, vorschlag, diagnose } = await this.fuehreAus(
               aufruf,
               kontext,
             );
+            // Name UND Kennung, z. B. `aufgabeVorschlagen:ok(datum_fehlt)`.
+            // Vorher stand hier nur der Name - und damit liess sich ein Fehler
+            // in Produktion nicht von aussen einordnen.
+            const eintrag = `${aufruf.name}:${diagnose}`;
+
+            // ================================================================
+            // GLEICHER TITEL ERSETZT, STATT EINE ZWEITE KARTE ZU ERZEUGEN
+            // ================================================================
+            // In Produktion rief das Modell das Werkzeug zweimal im selben
+            // Schritt mit demselben Titel auf - der Nutzer sah zwei gleiche
+            // Karten. Abweisen waere die einfachere Regel, verloere aber eine
+            // Berichtigung: Schickt das Modell beim zweiten Mal das Datum
+            // nach, soll DIESE Fassung auf der Karte stehen.
+            const frueher = vorschlag
+              ? vorschlaege.findIndex((v) =>
+                  gleicherTitel(v.title, vorschlag.title),
+                )
+              : -1;
+
             if (!vorschlag) {
+              protokoll.werkzeuge.push(eintrag);
               ergebnisse.push(ergebnis);
+            } else if (frueher !== -1) {
+              vorschlaege[frueher] = vorschlag;
+              protokoll.werkzeuge.push(`${eintrag}:ersetzt`);
+              ergebnisse.push({
+                ...ergebnis,
+                content: mitErgebnis(
+                  ergebnis.content,
+                  'Ersetzt den früheren Vorschlag mit diesem Titel; der Nutzer sieht nur diese Fassung.',
+                ),
+              });
             } else if (vorschlaege.length < MAX_VORSCHLAEGE) {
               vorschlaege.push(vorschlag);
               protokoll.vorschlaege = vorschlaege.length;
+              protokoll.werkzeuge.push(eintrag);
               ergebnisse.push(ergebnis);
             } else {
+              protokoll.werkzeuge.push(`${eintrag}:grenze`);
               // Die Grenze zaehlt der SERVICE, nicht das Werkzeug: Nur er
               // sieht alle Aufrufe einer Frage. Das Modell erfaehrt es als
               // Fehler - sonst behauptete es in der Antwort einen vierten
@@ -322,6 +380,7 @@ export class BoardAssistantService {
             .join(', ')}.`,
           isError: true,
         },
+        diagnose: 'unbekannt',
       };
     }
     return werkzeug.fuehreAus(aufruf, kontext);

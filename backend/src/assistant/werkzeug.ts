@@ -39,12 +39,24 @@ export interface WerkzeugKontext {
 export interface WerkzeugAusgabe {
   inhalt: string;
   vorschlag?: Vorschlag;
+  /**
+   * Kurze Kennungen fuer das Log, z. B. `datum_vergangen` - nie ein Wert aus
+   * der Eingabe. Der DRITTE Empfaenger: der Betreiber, der wissen muss, was
+   * passiert ist, ohne zu lesen, was gefragt wurde (ADR-022, Punkt 8).
+   */
+  diagnose?: string[];
 }
 
-/** Ergebnis eines Aufrufs: was ans Modell geht, und was an den Nutzer. */
+/** Ergebnis eines Aufrufs: was ans Modell geht, an den Nutzer und ins Log. */
 export interface WerkzeugErgebnis {
   ergebnis: LlmToolResult;
   vorschlag?: Vorschlag;
+  /**
+   * Eine Kennung fuer das Log: `ok`, `ok(datum_fehlt)`,
+   * `ungueltig(faelligAm)`. Bei ungueltiger Eingabe nur die FELDNAMEN, nie
+   * der Wert - der Wert ist Nutzerinhalt.
+   */
+  diagnose: string;
 }
 
 /** Ein Werkzeug, fertig zum Ausfuehren durch die Schleife. */
@@ -103,21 +115,30 @@ export function definiereWerkzeug<S extends z.ZodType>(angaben: {
         const probleme = geprueft.error.issues
           .map((p) => `${p.path.join('.') || '(Eingabe)'}: ${p.message}`)
           .join('; ');
+        // Fuers Log nur die Felder, ohne Meldung: Die Meldung von Zod kann
+        // den abgelehnten Wert enthalten.
+        const felder = [
+          ...new Set(
+            geprueft.error.issues.map((p) => p.path.join('.') || 'eingabe'),
+          ),
+        ].join(',');
         return {
           ergebnis: {
             id: aufruf.id,
             content: `Ungültige Eingabe für ${angaben.name}: ${probleme}`,
             isError: true,
           },
+          diagnose: `ungueltig(${felder})`,
         };
       }
-      const { inhalt, vorschlag } = await angaben.ausfuehren(
+      const { inhalt, vorschlag, diagnose } = await angaben.ausfuehren(
         geprueft.data,
         kontext,
       );
       return {
         ergebnis: { id: aufruf.id, content: inhalt },
         ...(vorschlag && { vorschlag }),
+        diagnose: diagnose?.length ? `ok(${diagnose.join(',')})` : 'ok',
       };
     },
   };

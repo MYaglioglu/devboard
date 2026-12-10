@@ -36,7 +36,10 @@ describe('definiereWerkzeug', () => {
       kontext,
     );
 
-    expect(ergebnis).toEqual({ ergebnis: { id: 'a1', content: 'ok' } });
+    expect(ergebnis).toEqual({
+      ergebnis: { id: 'a1', content: 'ok' },
+      diagnose: 'ok',
+    });
     expect(ausfuehren).toHaveBeenCalledWith({ anzahl: 3 }, kontext);
   });
 
@@ -52,6 +55,33 @@ describe('definiereWerkzeug', () => {
     expect(ergebnis.id).toBe('a2');
     expect(ergebnis.content).toMatch(/^Ungültige Eingabe für zaehlen: anzahl:/);
     expect(ausfuehren).not.toHaveBeenCalled();
+  });
+
+  it('nennt im Log nur das abgelehnte Feld, nie den Wert', async () => {
+    // Der Wert ist Nutzerinhalt - ein Titel, ein Name, ein Datum. Ins Log
+    // gehoert nur, WELCHES Feld scheiterte; das reicht fuer die Diagnose.
+    const { diagnose, ergebnis } = await werkzeug.fuehreAus(
+      { id: 'a4', name: 'zaehlen', input: { anzahl: 987654 } },
+      kontext,
+    );
+
+    expect(diagnose).toBe('ungueltig(anzahl)');
+    // Gegenprobe: Ans MODELL geht die ausfuehrliche Meldung.
+    expect(ergebnis.content).toContain('anzahl');
+  });
+
+  it('reicht die Kennungen des Werkzeugs ins Log weiter', async () => {
+    ausfuehren.mockResolvedValue({
+      inhalt: 'ok',
+      diagnose: ['datum_fehlt', 'zustaendig_ok'],
+    });
+
+    const { diagnose } = await werkzeug.fuehreAus(
+      { id: 'a5', name: 'zaehlen', input: { anzahl: 1 } },
+      kontext,
+    );
+
+    expect(diagnose).toBe('ok(datum_fehlt,zustaendig_ok)');
   });
 
   it('beschreibt sich mit dem Zod-Schema, ohne Anbieter-Format', () => {
@@ -81,6 +111,7 @@ describe('definiereWerkzeug', () => {
     expect(ergebnis).toEqual({
       ergebnis: { id: 'a3', content: 'angezeigt' },
       vorschlag,
+      diagnose: 'ok',
     });
   });
 });
