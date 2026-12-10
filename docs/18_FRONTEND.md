@@ -324,6 +324,30 @@ mitgelesen – „Mittwoch, 16". Bei Divs hört man „16".
 Dieselbe Überlegung wie bei `aria-current="page"` in der Seitenleiste und `aria-label` an den
 Blätterknöpfen: Der Zustand ist für das Auge da und für den Screenreader nur, wenn man ihn ausspricht.
 
+### Termine ziehen: dnd-kit wie beim Board, aber nicht gleich (K.4)
+
+`components/monatskalender.tsx` mit `useTerminVerschieben` in `lib/kalender.ts`. Dieselbe
+Bibliothek wie beim Board, an vier Stellen bewusst anders:
+
+- **Keine `version`.** Eine Board-Position ist relativ – sie wird zwischen zwei Nachbarn berechnet,
+  und ein veralteter Stand verdirbt die Reihenfolge. Ein Termin ist absolut: „17.12., 14:00“ heißt
+  dasselbe, egal was vorher geschah. Gewinnt bei zwei gleichzeitigen Zügen der letzte, ist nichts
+  zerstört. Deshalb schickt der PATCH nur `dueDate` – und überschreibt damit auch keinen Titel, den
+  jemand anders gerade geändert hat.
+- **Die Uhrzeit bleibt, in Ortszeit.** `aufTagVerschoben` setzt Jahr, Monat und Tag vom Ziel und
+  Stunde und Minute vom alten Termin zusammen. Tage in Millisekunden umzurechnen wäre über eine
+  Zeitumstellung eine Stunde daneben – derselbe Fehler wie `toISOString().slice(0, 16)` im Dialog.
+- **Eine schwebende Kopie (`DragOverlay`) statt der Kachel selbst.** Die Kachel sitzt in einer
+  Tabellenzelle; spätere Zellen werden über ihr gemalt, sie verschwände beim Ziehen.
+- **Tastatur: nur die Leertaste nimmt auf, die Pfeile springen um eine Zelle.** Die Kachel ist ein
+  Link, und Enter heißt „öffnen“. Die Vorgabe von dnd-kit bewegt um 25 Pixel; ein Kalender hat Tage.
+  Ohne Zeiger entscheidet `closestCenter`, mit Zeiger `pointerWithin` – losgelassen außerhalb der
+  Tabelle trifft nichts, und der Zug bricht ab.
+
+Der Rollback sichert **alle** zwischengespeicherten Monate (`getQueriesData` mit Präfix): Der 30.11.
+steht im November-Raster und als Vorlauftag im Dezember. Die Ansagen für Screenreader sind deutsch und
+nennen Titel und Tag statt der internen Kennungen.
+
 ### Der Board-Assistent: eine Mutation, die nur liest
 
 `components/board-assistent.tsx` mit `lib/assistent.ts` (ADR-022, Scheibe 4b). Drei Entscheidungen

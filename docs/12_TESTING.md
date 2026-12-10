@@ -244,6 +244,30 @@ Board-Assistent, jedes Feld Pflicht mit `null` (10.12.2026):
 | Prüfung „optional ohne null“ abgeschaltet | 1 Unit: „lehnt optionales Feld ohne null ab“ | **genau dieser** |
 | `status` in `aufgabenSuchen` wieder `.optional()` | 2 Unit, 1 E2E „sucht mit null“ | **genau diese 3** |
 
+Kalender K.4, Termin ziehen (10.12.2026):
+
+| Entfernt | Vorhergesagt | Rot geworden |
+|---|---|---|
+| `aufTagVerschoben` rechnet Tage in Millisekunden um | 1 Unit: „behält die Uhrzeit über die Zeitumstellung“ | **2** – dazu „ignoriert die Uhrzeit des Zieltags“ |
+| Rollback in `onError` abgeschaltet | 1 Unit: „legt den Termin bei einem Fehler in jedem Monat zurück“ | **genau dieser** |
+| Enter nimmt ebenfalls auf | 1 Komponente: „öffnet mit Enter weiter den Link“ | **genau dieser** |
+| `version` im PATCH mitgeschickt | 1 Unit: „schickt nur dueDate, ohne version“ | **genau dieser** |
+
+Die erste Zeile traf einen Test mehr als vorhergesagt. Kein kaputter Versuch: Auch „ignoriert die
+Uhrzeit des Zieltags“ verschiebt denselben Termin über dieselbe Zeitumstellung. Die Vorhersage war zu
+eng, nicht die Probe zu breit.
+
+**Die Zeitumstellung wird hergestellt, nicht abgewartet.** Die CI läuft in UTC; dort gibt es keine
+Umstellung, und ein Test „24.10. auf 26.10.“ wäre auch mit der falschen Rechnung grün. Der Block setzt
+deshalb `process.env.TZ = 'Europe/Berlin'` und prüft als Erstes die **Voraussetzung**: dass zwischen
+den beiden Tagen wirklich eine Umstellung liegt. Gegenprobe: Die Datei ist unter `TZ=UTC`,
+`Europe/Berlin` und `America/New_York` grün gelaufen.
+
+**Was jsdom nicht kann:** Jede Zelle ist 0 × 0 Pixel groß. Wohin eine Kachel fällt, ist deshalb im
+Browser nachgesehen, nicht im Test – Maus (18. ⇒ 22.12., PATCH 200, Server speichert 09:00 Ortszeit),
+Tastatur (rechts, runter ⇒ eine Woche und ein Tag weiter) und Rollback (PATCH im Browser auf 500
+umgebogen ⇒ Termin wieder am alten Tag, Meldung sichtbar).
+
 Warum ein eigener Schematest für die echten Werkzeuge: Die E2E-Tests laufen mit dem Fake-Client, und
 der ruft `alsWerkzeugSchema` nie auf. Ein `.optional()` in einem Werkzeug fiele sonst erst beim ersten
 Aufruf in Produktion auf – der Start des Backends prüft die Schemas nicht.

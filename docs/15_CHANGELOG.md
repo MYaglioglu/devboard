@@ -8,6 +8,8 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Kalender: Termin per Drag verschieben** (K.4) – Maus und Tastatur, optimistisch mit Rollback,
+  dieselbe Uhrzeit am neuen Tag auch über die Zeitumstellung, deutsche Ansagen für Screenreader
 - **Board-Assistent** (ADR-022, ADR-023), in Produktion seit 10.12.2026: „Frag dein Board“ auf der
   Projektseite. Eigene Agent-Schleife mit zwei Werkzeugen – `aufgabenSuchen` liest,
   `aufgabeVorschlagen` erzeugt nur eine Karte, gespeichert wird per Klick über den Anlegen-Dialog.
