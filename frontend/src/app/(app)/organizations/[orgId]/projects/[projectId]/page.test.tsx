@@ -56,24 +56,59 @@ vi.mock('@/components/repository-verbindung', () => ({
  * Klick reicht eine Vorlage nach oben, der Dialog zeigt, was bei ihm ankommt.
  * Genau das entscheidet die Seite.
  */
+/** Ein Vorschlag als Objekt - die Seite erkennt ihn an seiner Identitaet. */
+const { VORSCHLAG } = vi.hoisted(() => ({ VORSCHLAG: { title: 'Vorschlag' } }));
+
 vi.mock('@/components/board-assistent', () => ({
   BoardAssistent: ({
     beimUebernehmen,
+    angelegt,
   }: {
-    beimUebernehmen: (vorlage: { title: string }) => void;
+    beimUebernehmen: (vorlage: { title: string }, vorschlag: object) => void;
+    angelegt: ReadonlySet<object>;
   }) => (
-    <button
-      type="button"
-      onClick={() => beimUebernehmen({ title: 'Aus dem Vorschlag' })}
-    >
-      Vorschlag übernehmen
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() =>
+          beimUebernehmen({ title: 'Aus dem Vorschlag' }, VORSCHLAG)
+        }
+      >
+        Vorschlag übernehmen
+      </button>
+      <span data-testid="angelegt">
+        {angelegt.has(VORSCHLAG) ? 'angelegt' : 'offen'}
+      </span>
+    </>
   ),
 }));
 
 vi.mock('@/components/termin-dialog', () => ({
-  TerminDialog: ({ vorlage }: { vorlage: { title: string } | null }) => (
-    <div data-testid="dialog">{vorlage ? vorlage.title : 'zu'}</div>
+  TerminDialog: ({
+    vorlage,
+    beimSchliessen,
+    beimAngelegt,
+  }: {
+    vorlage: { title: string } | null;
+    beimSchliessen: () => void;
+    beimAngelegt: () => void;
+  }) => (
+    <div data-testid="dialog">
+      {vorlage ? vorlage.title : 'zu'}
+      {/* Wie der echte Dialog: erst melden, dann schliessen. */}
+      <button
+        type="button"
+        onClick={() => {
+          beimAngelegt();
+          beimSchliessen();
+        }}
+      >
+        Dialog: angelegt
+      </button>
+      <button type="button" onClick={beimSchliessen}>
+        Dialog: abgebrochen
+      </button>
+    </div>
   ),
 }));
 
@@ -218,6 +253,36 @@ describe('Projektseite', () => {
     );
 
     expect(screen.getByTestId('dialog')).toHaveTextContent('Aus dem Vorschlag');
+  });
+
+  it('markiert den Vorschlag erst nach einem erfolgreichen Anlegen', async () => {
+    mitProjekt(projekt());
+    render(<ProjektSeite />);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Vorschlag übernehmen' }),
+    );
+    expect(screen.getByTestId('angelegt')).toHaveTextContent('offen');
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Dialog: angelegt' }),
+    );
+
+    expect(screen.getByTestId('angelegt')).toHaveTextContent('angelegt');
+    expect(screen.getByTestId('dialog')).toHaveTextContent('zu');
+  });
+
+  it('laesst den Vorschlag offen, wenn der Dialog abgebrochen wird', async () => {
+    mitProjekt(projekt());
+    render(<ProjektSeite />);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Vorschlag übernehmen' }),
+    );
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Dialog: abgebrochen' }),
+    );
+
+    expect(screen.getByTestId('angelegt')).toHaveTextContent('offen');
   });
 
   it('zeigt bei einem archivierten Projekt keinen Assistenten', () => {

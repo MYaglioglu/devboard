@@ -54,12 +54,13 @@ const vorschlag: Vorschlag = {
 };
 
 const beimUebernehmen = vi.fn();
-const zeichne = () =>
+const zeichne = (angelegt: ReadonlySet<Vorschlag> = new Set()) =>
   render(
     <BoardAssistent
       orgId="org-1"
       projektId="p1"
       beimUebernehmen={beimUebernehmen}
+      angelegt={angelegt}
     />,
   );
 
@@ -199,14 +200,77 @@ describe('BoardAssistent', () => {
 
       // Nicht angelegt - nur die Vorlage fuer den Dialog. Gespeichert wird
       // erst dort, mit "Anlegen".
-      expect(beimUebernehmen).toHaveBeenCalledWith({
-        projektId: 'p1',
-        title: 'Login bricht bei Umlauten ab',
-        description:
-          'Passwörter mit Umlaut scheitern.\n\nAkzeptanzkriterien:\n- Umlaute funktionieren',
-        faellig: '2026-12-18T09:00',
-        assigneeId: 'nutzer-1',
+      expect(beimUebernehmen).toHaveBeenCalledWith(
+        {
+          projektId: 'p1',
+          title: 'Login bricht bei Umlauten ab',
+          description:
+            'Passwörter mit Umlaut scheitern.\n\nAkzeptanzkriterien:\n- Umlaute funktionieren',
+          faellig: '2026-12-18T09:00',
+          assigneeId: 'nutzer-1',
+        },
+        // Derselbe Vorschlag, nicht nur ein gleicher: Die Seite erkennt ihn
+        // nach dem Anlegen an seiner Identitaet wieder.
+        vorschlag,
+      );
+    });
+
+    it('zeigt einen angelegten Vorschlag mit Haken und ohne Knopf', () => {
+      fragen = {
+        ...ruhe(),
+        isSuccess: true,
+        data: { antwort: '…', vorschlaege: [vorschlag] },
+      };
+
+      zeichne(new Set([vorschlag]));
+
+      const karte = screen.getByRole('article', {
+        name: 'Vorschlag: Login bricht bei Umlauten ab',
       });
+      expect(karte).toHaveTextContent('Vorschlag – angelegt');
+      expect(karte).toHaveTextContent('Angelegt ✓');
+      // Kein Knopf, auch kein gesperrter: Ein zweites Anlegen soll nicht
+      // einmal angeboten werden (in Produktion so passiert, 10.12.2026).
+      expect(
+        screen.queryByRole('button', { name: 'Übernehmen' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('markiert nur den angelegten Vorschlag, nicht seine Nachbarn', () => {
+      const zweiter: Vorschlag = { ...vorschlag, title: 'Zweiter Vorschlag' };
+      fragen = {
+        ...ruhe(),
+        isSuccess: true,
+        data: { antwort: '…', vorschlaege: [vorschlag, zweiter] },
+      };
+
+      zeichne(new Set([vorschlag]));
+
+      expect(
+        screen.getByRole('article', { name: 'Vorschlag: Zweiter Vorschlag' }),
+      ).toHaveTextContent('Vorschlag – noch nicht angelegt');
+      expect(
+        screen.getAllByRole('button', { name: 'Übernehmen' }),
+      ).toHaveLength(1);
+    });
+
+    it('beginnt bei einer neuen Antwort von vorn, auch bei gleichem Inhalt', () => {
+      // Dieselbe Frage zweimal gestellt: gleicher Inhalt, aber neue Objekte.
+      // Der neue Vorschlag ist noch nicht angelegt - auch wenn er genauso
+      // heisst. Mit einem Vergleich ueber den Inhalt oder den Index waere er
+      // hier faelschlich schon markiert.
+      const ausNeuerAntwort: Vorschlag = { ...vorschlag };
+      fragen = {
+        ...ruhe(),
+        isSuccess: true,
+        data: { antwort: '…', vorschlaege: [ausNeuerAntwort] },
+      };
+
+      zeichne(new Set([vorschlag]));
+
+      expect(
+        screen.getByRole('button', { name: 'Übernehmen' }),
+      ).toBeInTheDocument();
     });
   });
 
