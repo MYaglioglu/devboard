@@ -198,6 +198,7 @@ describe('TerminDialog', () => {
       faellig: '2026-09-18T09:00',
       assigneeId: 'nutzer-1',
     };
+    const beimAngelegt = vi.fn();
     const zeichneMitVorlage = (ueberschreibung: Partial<typeof vorlage> = {}) =>
       render(
         <TerminDialog
@@ -205,8 +206,42 @@ describe('TerminDialog', () => {
           tag={null}
           vorlage={{ ...vorlage, ...ueberschreibung }}
           beimSchliessen={() => {}}
+          beimAngelegt={beimAngelegt}
         />,
       );
+
+    beforeEach(() => beimAngelegt.mockReset());
+
+    it('meldet ein erfolgreiches Anlegen', async () => {
+      zeichneMitVorlage();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+
+      await waitFor(() => expect(beimAngelegt).toHaveBeenCalledTimes(1));
+    });
+
+    it('meldet nichts, wenn das Anlegen scheitert', async () => {
+      anlegen.mockRejectedValue(new Error('Netzwerk weg'));
+      zeichneMitVorlage();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+
+      // Erst auf die Fehlermeldung warten - sonst waere "nicht aufgerufen"
+      // nur die Aussage, dass noch nichts passiert ist.
+      expect(
+        await screen.findByText('Die Aufgabe konnte nicht angelegt werden.'),
+      ).toBeVisible();
+      expect(beimAngelegt).not.toHaveBeenCalled();
+    });
+
+    it('meldet nichts beim Abbrechen', async () => {
+      zeichneMitVorlage();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+
+      expect(anlegen).not.toHaveBeenCalled();
+      expect(beimAngelegt).not.toHaveBeenCalled();
+    });
 
     it('oeffnet vorausgefuellt und sagt, dass noch nichts gespeichert ist', () => {
       zeichneMitVorlage();

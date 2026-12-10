@@ -95,6 +95,7 @@ export function TerminDialog({
   tag,
   vorlage = null,
   beimSchliessen,
+  beimAngelegt,
 }: {
   orgId: string;
   /** Der geklickte Tag samt Vorgabe-Uhrzeit. `null` heisst: Dialog zu. */
@@ -108,6 +109,14 @@ export function TerminDialog({
    */
   vorlage?: AufgabenVorlage | null;
   beimSchliessen: () => void;
+  /**
+   * Nur nach einem ERFOLGREICHEN Anlegen - nicht beim Abbrechen, nicht bei
+   * einem Fehler. `beimSchliessen` allein kann das nicht unterscheiden: Es
+   * laeuft in allen drei Faellen. Die Vorschlagskarte braucht aber genau
+   * diesen Unterschied, sonst bietet sie "Uebernehmen" fuer eine Aufgabe an,
+   * die schon auf dem Board steht (in Produktion gefunden, 10.12.2026).
+   */
+  beimAngelegt?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -203,6 +212,10 @@ export function TerminDialog({
         assigneeId: daten.assigneeId === '' ? undefined : daten.assigneeId,
       });
 
+      // Erst melden, dann schliessen: Beides aendert Zustand der Seite, und
+      // in dieser Reihenfolge kennt die Seite beim Schliessen noch den
+      // Vorschlag, der gerade angelegt wurde.
+      beimAngelegt?.();
       beimSchliessen();
     } catch (problem) {
       setFehler(

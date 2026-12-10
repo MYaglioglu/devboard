@@ -59,10 +59,21 @@ export function BoardAssistent({
   orgId,
   projektId,
   beimUebernehmen,
+  angelegt,
 }: {
   orgId: string;
   projektId: string;
-  beimUebernehmen: (vorlage: AufgabenVorlage) => void;
+  /** Die Vorlage fuer den Dialog und der Vorschlag selbst, damit die Seite
+   *  ihn nach dem Anlegen wiedererkennt. */
+  beimUebernehmen: (vorlage: AufgabenVorlage, vorschlag: Vorschlag) => void;
+  /**
+   * Die Vorschlaege, die schon angelegt sind - erkannt an der IDENTITAET des
+   * Objekts, nicht am Index. Jede neue Antwort bringt neue Objekte mit; eine
+   * neue Frage beginnt also ohne eine Zeile Ruecksetz-Code wieder bei null.
+   * Mit dem Index waere "Vorschlag 0" der neuen Antwort faelschlich schon
+   * angelegt gewesen.
+   */
+  angelegt: ReadonlySet<Vorschlag>;
 }) {
   const status = useAssistentStatus(orgId, projektId);
   const fragen = useAssistentFragen(orgId, projektId);
@@ -150,8 +161,12 @@ export function BoardAssistent({
               // Ganzes, mit der naechsten Frage.
               key={index}
               vorschlag={vorschlag}
+              istAngelegt={angelegt.has(vorschlag)}
               beimUebernehmen={() =>
-                beimUebernehmen(vorlageAusVorschlag(vorschlag, projektId))
+                beimUebernehmen(
+                  vorlageAusVorschlag(vorschlag, projektId),
+                  vorschlag,
+                )
               }
             />
           ))}
@@ -163,30 +178,53 @@ export function BoardAssistent({
 
 function VorschlagsKarte({
   vorschlag,
+  istAngelegt,
   beimUebernehmen,
 }: {
   vorschlag: Vorschlag;
+  istAngelegt: boolean;
   beimUebernehmen: () => void;
 }) {
   return (
     <article
       aria-label={`Vorschlag: ${vorschlag.title}`}
-      className="flex flex-col gap-2 rounded-lg border border-dashed border-emerald-400 p-3 dark:border-emerald-700"
+      className={`flex flex-col gap-2 rounded-lg border p-3 ${
+        istAngelegt
+          ? 'border-zinc-200 dark:border-zinc-800'
+          : 'border-dashed border-emerald-400 dark:border-emerald-700'
+      }`}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-            Vorschlag – noch nicht angelegt
+            {istAngelegt
+              ? 'Vorschlag – angelegt'
+              : 'Vorschlag – noch nicht angelegt'}
           </p>
           <h3 className="text-sm font-medium">{vorschlag.title}</h3>
         </div>
-        <button
-          type="button"
-          onClick={beimUebernehmen}
-          className="shrink-0 rounded-lg border border-emerald-600 px-3 py-1.5 text-sm text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
-        >
-          Übernehmen
-        </button>
+        {/*
+          Angelegt: KEIN Knopf mehr, auch kein gesperrter. Ein `disabled`-Knopf
+          bleibt fuer Screenreader ein Knopf, den man nicht druecken kann, und
+          wirft die Frage auf, warum. Ein Text sagt, was ist.
+
+          Die Karte verschwindet bewusst NICHT: Der Antworttext darueber
+          spricht weiter von "drei Vorschlaegen" - mit zwei sichtbaren Karten
+          widerspraechen sich Text und Oberflaeche.
+        */}
+        {istAngelegt ? (
+          <span className="shrink-0 px-3 py-1.5 text-sm text-emerald-700 dark:text-emerald-400">
+            Angelegt ✓
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={beimUebernehmen}
+            className="shrink-0 rounded-lg border border-emerald-600 px-3 py-1.5 text-sm text-emerald-700 transition hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
+          >
+            Übernehmen
+          </button>
+        )}
       </div>
       {vorschlag.description && (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">

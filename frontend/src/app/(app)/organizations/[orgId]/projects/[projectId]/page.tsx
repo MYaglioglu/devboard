@@ -14,7 +14,7 @@ import { RepositoryVerbindung } from '@/components/repository-verbindung';
 import { TerminDialog } from '@/components/termin-dialog';
 import { Feld, Hinweis, Knopf } from '@/components/ui';
 import { ApiFehler } from '@/lib/api';
-import type { AufgabenVorlage } from '@/lib/assistent';
+import type { AufgabenVorlage, Vorschlag } from '@/lib/assistent';
 import { useOrganisation } from '@/lib/organisationen';
 import {
   useProjekt,
@@ -55,7 +55,20 @@ function Inhalt() {
   // Der uebernommene Vorschlag; `null` heisst: Dialog zu. Er liegt HIER und
   // nicht im Assistenten, weil der Dialog auch nach einer neuen Frage offen
   // bleiben soll - und weil die Seite ihn ohnehin besitzt, wie im Kalender.
-  const [vorlage, setzeVorlage] = useState<AufgabenVorlage | null>(null);
+  //
+  // Vorlage UND Vorschlag zusammen in einem Zustand: Die Vorlage kommt fertig
+  // aus dem Assistenten und wird hier nicht bei jedem Rendern neu berechnet.
+  // Ein neues Objekt bei jedem Rendern wuerde den Effekt des Dialogs jedes
+  // Mal ausloesen - und das Formular mitten im Tippen zuruecksetzen.
+  const [offen, setzeOffen] = useState<{
+    vorlage: AufgabenVorlage;
+    vorschlag: Vorschlag;
+  } | null>(null);
+  // Welche Vorschlaege schon angelegt sind. Ein Set von OBJEKTEN: Die
+  // Vorschlaege haben keine ID, aber jede Antwort bringt neue Objekte mit.
+  const [angelegt, setzeAngelegt] = useState<ReadonlySet<Vorschlag>>(
+    () => new Set(),
+  );
 
   const darfVerwalten =
     organisation.data?.role === 'OWNER' || organisation.data?.role === 'ADMIN';
@@ -128,13 +141,23 @@ function Inhalt() {
           <BoardAssistent
             orgId={orgId}
             projektId={projectId}
-            beimUebernehmen={setzeVorlage}
+            beimUebernehmen={(vorlage, vorschlag) =>
+              setzeOffen({ vorlage, vorschlag })
+            }
+            angelegt={angelegt}
           />
           <TerminDialog
             orgId={orgId}
             tag={null}
-            vorlage={vorlage}
-            beimSchliessen={() => setzeVorlage(null)}
+            vorlage={offen?.vorlage ?? null}
+            beimSchliessen={() => setzeOffen(null)}
+            beimAngelegt={() => {
+              // Neues Set statt `add`: React erkennt eine Aenderung am
+              // Zustand nur an einer neuen Referenz. Ein `add` auf dem alten
+              // Set aenderte den Inhalt, aber kein Rendern wuerde folgen.
+              if (offen)
+                setzeAngelegt((alt) => new Set(alt).add(offen.vorschlag));
+            }}
           />
         </>
       )}
