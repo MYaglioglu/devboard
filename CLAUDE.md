@@ -115,9 +115,9 @@ neu laden.
 
 ## Stand
 
-**Sprint 0 bis 5 abgeschlossen, 6 und 7 teilweise, Sprint 8 läuft** (Stand 14.10.2026).
-**735 Tests** (228 Backend-Unit, 243 Backend-E2E, 264 Frontend), CI grün, `main` geschützt,
-keine offenen Pull Requests.
+**Sprint 0 bis 5 abgeschlossen, 6 und 7 teilweise, Sprint 8 läuft** (Stand 10.12.2026).
+**899 Tests** (312 Backend-Unit, 296 Backend-E2E, 291 Frontend; gezählt am 10.12.2026), CI grün,
+`main` geschützt.
 
 - **Auth** vollständig: Registrierung, Login, Refresh-Rotation mit Wiederverwendungs-Erkennung,
   globaler Guard, Rate Limiting.
@@ -143,6 +143,11 @@ keine offenen Pull Requests.
   einen Tag legt eine Aufgabe an – Projekt, Titel, Datum **mit Uhrzeit**, Zuständiger. Damit sind
   `dueDate` und `assigneeId` zum ersten Mal im Frontend erreichbar; beide lagen seit Sprint 3 im
   Backend und kamen nur in Tests vor.
+- **Board-Assistent** (ADR-022, Scheiben 1 bis 4): „Frag dein Board“ auf der Projektseite,
+  selbstgeschriebene Agent-Schleife mit `aufgabenSuchen` (liest) und `aufgabeVorschlagen` (speichert
+  **nicht** – Karte, „Übernehmen“, Anlegen-Dialog), Verbrauchszählung je Mandant in `ai_usage`.
+  **Ausgeschaltet, bis Murat den Key auf dem Server setzt** – Checkliste im Plan. Offen: Scheibe 5
+  (Messung mit echtem Key, `10_SECURITY.md`, Changelog).
 - **Das Handbuch ist ein Lernbuch geworden**: zwei Bände aus denselben Quelldateien
   (`DevBoard-Lernbuch.pdf`, 272 Seiten, in Lernreihenfolge · `DevBoard-Referenz.pdf`, 291 Seiten,
   zum Nachschlagen). Neu darin `20_REACT.md` – Grundlagen, Syntax, zwölf typische Fehler, jedes
@@ -157,8 +162,8 @@ optimistisch mit Rollback. dnd-kit liegt vom Board bereits vor; die Frage danebe
 Board eine `version` braucht und der Kalender nicht. Danach K.5 (Wochenleiste über dem Feed) und
 K.6 (ADR zur Zeitzonen-Aufteilung).
 
-**Erinnerung an Murat, nicht vergessen:** Sobald Scheibe 3 und 4 des Board-Assistenten auf `main`
-sind, ausführlich an die **Checkliste „den Assistenten einschalten“** in
+**Erinnerung an Murat, nicht vergessen:** Scheibe 3 und 4 des Board-Assistenten sind auf `main`
+(Stand 10.12.2026) – also jetzt und bis es erledigt ist ausführlich an die **Checkliste „den Assistenten einschalten“** in
 `docs/plans/KI_Board_Assistent.md` erinnern: Notbremse bei Anthropic (Guthaben klein, Auto-Reload
 aus, Ausgabenlimit), Key auf dem Server in `.env.produktion`, Backend mit `--force-recreate` neu
 anlegen, prüfen. Das macht Murat selbst – der Key läuft nie über Claude.

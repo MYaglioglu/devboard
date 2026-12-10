@@ -943,7 +943,10 @@ sichert genau das ab – nach jeder Frage ist die Tabelle `tasks` unverändert.
 Bis zur `BoardAssistantService`-Zeile ist der Weg seit Scheibe 3 **gebaut** und über HTTP getestet;
 gestartet wurde auch das gebaute Backend ohne Key – es antwortet mit dem echten Aus-Client 503. Seit
 Scheibe 4a hängen auch die Vorschläge an der Antwort, und ein Test legt einen davon unverändert über
-`POST …/tasks` an. Die Oberfläche (die letzten zwei Zeilen) folgt in Scheibe 4b.
+`POST …/tasks` an. Seit 4b ist auch der Rest gebaut: Feld, Vorschlagskarte, „Übernehmen“ öffnet den
+Anlegen-Dialog des Kalenders vorausgefüllt, „Anlegen“ ruft den bestehenden Endpoint. Im Browser
+geprüft wurde das ohne Key – mit einer im Browser ersetzten Antwort der Assistent-Routen, nicht mit
+einem echten Modell; der echte `POST …/tasks` lieferte 201.
 
 
 ### In deinen Worten
@@ -968,7 +971,7 @@ Zuordnung zu den Anforderungen, die in Stellen für „AI Fullstack" typischerwe
 
 | Anforderung | In DevBoard | Status |
 |---|---|---|
-| LLM-API in ein Produkt integrieren | Board-Assistent | Client und Endpoint gebaut (Scheibe 1, 3); Oberfläche geplant (4) |
+| LLM-API in ein Produkt integrieren | Board-Assistent | gebaut (Scheibe 1, 3, 4); in Produktion aus, bis der Key gesetzt ist |
 | Tool-Calling | `aufgabenSuchen`, `aufgabeVorschlagen`, `strict` + Zod-Prüfung | gebaut (Scheibe 3, 4a) |
 | Multi-Step-Agent | eigene Schleife, Schrittgrenze, Frist, Fehler zurück ans Modell | gebaut (Scheibe 3) |
 | RAG | Nachschlagen per Stichwortsuche vor der Antwort | Stichwortsuche gebaut (Scheibe 3); **Vektorsuche nicht gebaut** |
@@ -1205,6 +1208,18 @@ Besprechung kommen die Fragen nach `07_INTERVIEW_NOTES.md` und werden hier gestr
    Klicken nervt.“ Was antwortest du, und was müsste gebaut sein, bevor du Ja sagst?
    *Nachlesen:* ADR-022, Punkt 9; L8, L10.
 
+### Scheibe 4b – die Oberfläche
+
+1. Warum ist „Frage stellen“ im Frontend eine `useMutation` und keine `useQuery`, obwohl der Endpoint
+   nur liest?
+   *Nachlesen:* `frontend/src/lib/assistent.ts`; `18_FRONTEND.md`, „Der Board-Assistent“.
+2. *(Verworfene Alternative)* Warum öffnet „Übernehmen“ den Kalender-Dialog mit einer Vorlage, statt
+   einen eigenen Dialog für Vorschläge zu bauen? Was hat das gekostet?
+   *Nachlesen:* `TerminDialog` in `frontend/src/components/termin-dialog.tsx`.
+3. *(Brücke zum Produkt)* Die Antwort des Modells wird als reiner Text angezeigt. Ein Kunde wünscht
+   sich Fettschrift und Listen. Wie baust du das, ohne eine Lücke aufzumachen?
+   *Nachlesen:* L10; `board-assistent.tsx` (Kommentar an der Antwort).
+
 ### Antworten zu Scheibe 1
 
 **1. Verlauf im Client.** Weil der Verlauf Teile enthält, die nur der Anbieter versteht und die
@@ -1362,3 +1377,32 @@ Einstellung** (Organisation entscheidet, nicht der Entwickler), eine **Obergrenz
 Aktivitäts-Feed** mit „vom Assistenten angelegt“, damit es sichtbar bleibt, und Werkzeuge, die mit
 den Rechten des fragenden Nutzers laufen. Eine Zwischenlösung ohne neue Risiken: ein Knopf „Alle
 anlegen“ über mehreren Karten – weniger Klicks, aber immer noch ein Mensch, der entscheidet.
+
+### Antworten zu Scheibe 4b
+
+**1. Mutation statt Abfrage.** Eine `useQuery` wiederholt TanStack Query von selbst: beim
+Zurückkehren ins Fenster, beim Neuverbinden, beim erneuten Einhängen nach Ablauf von `staleTime`.
+Für Daten, die nur Geld für den Datenbankserver kosten, ist das genau richtig. Hier kostet jede
+Wiederholung eine bezahlte Frage beim Anbieter und in der Demo eine von drei – und der Nutzer hat
+sie nicht gestellt. Ob etwas Query oder Mutation ist, entscheidet also nicht die HTTP-Methode,
+sondern ob eine Wiederholung **unbemerkt** passieren darf. Nach jeder Frage, auch einer
+gescheiterten, wird der Status neu geladen (`onSettled`), damit der Demo-Zähler stimmt; gezählt wird
+auf dem Server, nicht im Browser.
+
+**2. Ein Dialog mit Vorlage.** Der Kalender-Dialog enthält die heikelste Zeile des Frontends: aus
+der Ortszeit eines `datetime-local`-Feldes einen Zeitpunkt machen, ohne dass zwei Stunden verloren
+gehen. Ein zweiter Dialog hätte diese Zeile kopiert, und kopierte Zeilen entwickeln sich
+auseinander. Gekostet hat es zwei Dinge: Der Dialog hat ein Feld „Beschreibung“ bekommen, das auch
+im Kalender erscheint, und er braucht eine Regel, die von der Herkunft abhängt – im Kalender ist
+ein Datum Pflicht, bei einem Vorschlag nicht. Das steht als unsichtbarer Wert `mitTermin` im
+Formular. Die bestehenden zehn Dialog-Tests liefen danach unverändert grün; das war die Probe, dass
+der Kalender sich nicht verändert hat.
+
+**3. Formatierte Antworten.** *(Nicht gebaut – so würde ich es angehen.)* Nie das HTML des Modells
+mit `dangerouslySetInnerHTML` einsetzen: Die Antwort hat Aufgabentitel gelesen, die jedes Mitglied
+schreiben kann – ein präparierter Titel könnte das Modell dazu bringen, ein `<img onerror=…>`
+auszugeben, und das liefe dann im Browser eines anderen. Stattdessen Markdown erbitten und mit
+einem Renderer anzeigen, der **in React-Elemente** übersetzt und rohes HTML abschaltet (etwa
+`react-markdown` ohne `rehype-raw`), Links nur mit erlaubten Schemata (`https:`) und mit
+`rel="noopener noreferrer"`. Und eine Positivliste der Elemente: Fett, Listen, Code – keine Bilder,
+denn ein Bild ist ein Netzwerkaufruf an eine Adresse, die das Modell bestimmt hat.
