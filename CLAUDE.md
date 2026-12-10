@@ -270,4 +270,5 @@ Diese Regeln sind in Sprint 2 entstanden und gelten ab jetzt für jede neue Ress
   der mit und ohne den Schutz grün ist, bewacht ihn nicht – Tabelle in `12_TESTING.md`.
 - **Die Anwendung wird gestartet, nicht nur getestet.** Der teuerste Fehler des Sprints stammte aus
   Sprint 1 und wurde von 155 grünen Tests nicht bemerkt.
-- **Quelltext bleibt ASCII, nutzersichtbare Texte bekommen Umlaute.**
+- **Quelltext bleibt ASCII, nutzersichtbare Texte bekommen Umlaute – und duzen** (seit 10.12.2026,
+  auch die Fehlermeldungen des Backends).
