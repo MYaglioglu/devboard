@@ -188,4 +188,85 @@ describe('TerminDialog', () => {
     // gelten: kein Tag, kein Dialog.
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  describe('mit einer Vorlage aus dem Assistenten (Scheibe 4b)', () => {
+    const vorlage = {
+      projektId: PROJEKT,
+      title: 'Login bricht ab',
+      description:
+        'Umlaute scheitern.\n\nAkzeptanzkriterien:\n- Test vorhanden',
+      faellig: '2026-09-18T09:00',
+      assigneeId: 'nutzer-1',
+    };
+    const zeichneMitVorlage = (ueberschreibung: Partial<typeof vorlage> = {}) =>
+      render(
+        <TerminDialog
+          orgId="org-1"
+          tag={null}
+          vorlage={{ ...vorlage, ...ueberschreibung }}
+          beimSchliessen={() => {}}
+        />,
+      );
+
+    it('oeffnet vorausgefuellt und sagt, dass noch nichts gespeichert ist', () => {
+      zeichneMitVorlage();
+
+      expect(screen.getByLabelText('Projekt')).toHaveValue(PROJEKT);
+      expect(screen.getByLabelText('Titel')).toHaveValue('Login bricht ab');
+      expect(screen.getByLabelText('Beschreibung')).toHaveValue(
+        vorlage.description,
+      );
+      expect(screen.getByLabelText('Fällig am')).toHaveValue(
+        '2026-09-18T09:00',
+      );
+      expect(screen.getByLabelText('Zuständig')).toHaveValue('nutzer-1');
+      expect(
+        screen.getByText(/Gespeichert wird erst mit „Anlegen“/),
+      ).toBeInTheDocument();
+      // Geoeffnet heisst nicht angelegt - erst der Klick des Menschen.
+      expect(anlegen).not.toHaveBeenCalled();
+    });
+
+    it('legt erst beim Klick an, mit Beschreibung', async () => {
+      zeichneMitVorlage();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+
+      await waitFor(() => expect(anlegen).toHaveBeenCalledTimes(1));
+      expect(anlegen.mock.calls[0][0]).toMatchObject({
+        projektId: PROJEKT,
+        title: 'Login bricht ab',
+        description: vorlage.description,
+        assigneeId: 'nutzer-1',
+      });
+    });
+
+    it('verlangt kein Datum, wenn der Vorschlag keines hat', async () => {
+      // Im Kalender ist das Datum Pflicht, hier nicht: "Leg an: X" ohne
+      // Termin ist der Normalfall.
+      zeichneMitVorlage({ faellig: '', assigneeId: '' });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+
+      await waitFor(() => expect(anlegen).toHaveBeenCalledTimes(1));
+      expect(anlegen.mock.calls[0][0]).toMatchObject({
+        dueDate: undefined,
+        assigneeId: undefined,
+      });
+    });
+  });
+
+  it('verlangt im Kalender weiterhin ein Datum', async () => {
+    zeichne();
+
+    await userEvent.selectOptions(screen.getByLabelText('Projekt'), PROJEKT);
+    await userEvent.type(screen.getByLabelText('Titel'), 'Abgabe');
+    await userEvent.clear(screen.getByLabelText('Fällig am'));
+    await userEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+
+    expect(
+      await screen.findByText('Bitte einen Zeitpunkt angeben'),
+    ).toBeVisible();
+    expect(anlegen).not.toHaveBeenCalled();
+  });
 });

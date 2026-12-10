@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { Auswahl, Feld, Hinweis, Knopf } from '@/components/ui';
+import { Auswahl, Feld, Hinweis, Knopf, Textbereich } from '@/components/ui';
 import { ApiFehler } from '@/lib/api';
+import type { AufgabenVorlage } from '@/lib/assistent';
 import { fuerEingabefeld, langesDatum } from '@/lib/kalender-raster';
 import { useTerminAnlegen } from '@/lib/kalender';
 import { useMitglieder } from '@/lib/organisationen';
@@ -34,46 +35,78 @@ import { useProjekte } from '@/lib/projekte';
  * das richtig und nicht ein Notbehelf ist.
  */
 
-const terminSchema = z.object({
-  projektId: z.uuid('Bitte ein Projekt wählen'),
+const terminSchema = z
+  .object({
+    projektId: z.uuid('Bitte ein Projekt wählen'),
 
-  title: z
-    .string()
-    .trim()
-    .min(2, 'Der Titel muss mindestens 2 Zeichen lang sein')
-    .max(200, 'Der Titel darf höchstens 200 Zeichen lang sein'),
+    title: z
+      .string()
+      .trim()
+      .min(2, 'Der Titel muss mindestens 2 Zeichen lang sein')
+      .max(200, 'Der Titel darf höchstens 200 Zeichen lang sein'),
 
-  /**
-   * Der Wert eines `<input type="datetime-local">` - eine Zeichenkette der
-   * Form `2026-09-15T09:00`, OHNE Zone.
-   *
-   * Hier steht bewusst kein `z.coerce.date()`: Die Umwandlung in einen
-   * Zeitpunkt gehoert beim Absenden an eine Stelle, an der man sie sieht.
-   * Ein stilles `coerce` mitten in der Pruefung waere genau der Ort, an dem
-   * eine Zeitzone verlorengeht, ohne dass jemand hinsieht.
-   *
-   * Die Grenzen der Zeichenkette pruefen wir nicht selbst - das Feld laesst
-   * nur gueltige Werte zu, und der Server prueft ohnehin noch einmal.
-   */
-  faellig: z.string().min(1, 'Bitte einen Zeitpunkt angeben'),
+    /**
+     * Der Wert eines `<input type="datetime-local">` - eine Zeichenkette der
+     * Form `2026-09-15T09:00`, OHNE Zone.
+     *
+     * Hier steht bewusst kein `z.coerce.date()`: Die Umwandlung in einen
+     * Zeitpunkt gehoert beim Absenden an eine Stelle, an der man sie sieht.
+     * Ein stilles `coerce` mitten in der Pruefung waere genau der Ort, an dem
+     * eine Zeitzone verlorengeht, ohne dass jemand hinsieht.
+     *
+     * Die Grenzen der Zeichenkette pruefen wir nicht selbst - das Feld laesst
+     * nur gueltige Werte zu, und der Server prueft ohnehin noch einmal.
+     */
+    faellig: z.string(),
 
-  /**
-   * Leerer String heisst "niemand". Er wird beim Absenden zu `undefined` -
-   * das Backend unterscheidet: Feld fehlt heisst "nicht zuweisen".
-   */
-  assigneeId: z.string(),
-});
+    description: z
+      .string()
+      .trim()
+      .max(5000, 'Die Beschreibung darf höchstens 5000 Zeichen lang sein'),
+
+    /**
+     * Ob ein Termin Pflicht ist - ein Wert im Formular, der nie angezeigt wird.
+     *
+     * Im Kalender ist er Pflicht: Wer auf einen Tag klickt, legt einen Termin
+     * an, und eine Aufgabe ohne Datum taeuchte im Kalender nie auf. Bei einem
+     * Vorschlag des Assistenten ist "ohne Termin" dagegen normal. Die
+     * Alternative, je nach Herkunft ein anderes Schema in `zodResolver` zu
+     * geben, hiesse, den Resolver zwischen zwei Rendern zu tauschen - ob
+     * react-hook-form das sauber mitmacht, muesste man erst nachlesen. Ein
+     * Wert im Formular ist dagegen gewoehnliche Validierung.
+     */
+    mitTermin: z.boolean(),
+
+    /**
+     * Leerer String heisst "niemand". Er wird beim Absenden zu `undefined` -
+     * das Backend unterscheidet: Feld fehlt heisst "nicht zuweisen".
+     */
+    assigneeId: z.string(),
+  })
+  .refine((daten) => !daten.mitTermin || daten.faellig !== '', {
+    message: 'Bitte einen Zeitpunkt angeben',
+    path: ['faellig'],
+  });
 
 type TerminFormular = z.infer<typeof terminSchema>;
 
 export function TerminDialog({
   orgId,
   tag,
+  vorlage = null,
   beimSchliessen,
 }: {
   orgId: string;
   /** Der geklickte Tag samt Vorgabe-Uhrzeit. `null` heisst: Dialog zu. */
   tag: Date | null;
+  /**
+   * Ein uebernommener Vorschlag des Assistenten (Scheibe 4b). Oeffnet den
+   * Dialog vorausgefuellt; gespeichert wird wie immer erst mit "Anlegen".
+   * Ein ZWEITER Dialog haette dieselben Felder, dieselbe Umrechnung der
+   * Ortszeit und dieselben Fehlermeldungen doppelt gebraucht - und die
+   * Zeitzonen-Stelle will man genau einmal haben.
+   */
+  vorlage?: AufgabenVorlage | null;
   beimSchliessen: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -90,7 +123,14 @@ export function TerminDialog({
     formState: { errors, isSubmitting },
   } = useForm<TerminFormular>({
     resolver: zodResolver(terminSchema),
-    defaultValues: { projektId: '', title: '', faellig: '', assigneeId: '' },
+    defaultValues: {
+      projektId: '',
+      title: '',
+      faellig: '',
+      description: '',
+      mitTermin: true,
+      assigneeId: '',
+    },
   });
 
   /**
@@ -115,19 +155,24 @@ export function TerminDialog({
    * Ursache-Wirkung-Kette steht dort, wo sie hingehoert.
    */
   useEffect(() => {
-    if (!tag) {
+    if (tag) {
+      reset({
+        projektId: '',
+        title: '',
+        faellig: fuerEingabefeld(tag),
+        description: '',
+        mitTermin: true,
+        assigneeId: '',
+      });
+    } else if (vorlage) {
+      reset({ ...vorlage, mitTermin: false });
+    } else {
       dialog.current?.close();
       return;
     }
-
-    reset({
-      projektId: '',
-      title: '',
-      faellig: fuerEingabefeld(tag),
-      assigneeId: '',
-    });
-    dialog.current?.showModal();
-  }, [tag, reset]);
+    // `open` pruefen: `showModal()` auf einem schon offenen Dialog wirft.
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }, [tag, vorlage, reset]);
 
   const absenden = handleSubmit(async (daten) => {
     setFehler(null);
@@ -147,7 +192,11 @@ export function TerminDialog({
         // UTC, und der Termin waere im Berliner Sommer zwei Stunden zu frueh.
         // Der Unterschied ist ein einziges Zeichen und im Winter nur eine
         // Stunde gross - deshalb faellt er beim Ausprobieren fast nie auf.
-        dueDate: new Date(daten.faellig).toISOString(),
+        dueDate:
+          daten.faellig === ''
+            ? undefined
+            : new Date(daten.faellig).toISOString(),
+        description: daten.description === '' ? undefined : daten.description,
         // Leere Auswahl heisst "niemand". `undefined` laesst das Feld aus dem
         // JSON verschwinden; ein leerer String waere fuer den Server eine
         // ungueltige UUID und ergaebe 400.
@@ -195,6 +244,12 @@ export function TerminDialog({
       <div className="flex flex-col gap-4 p-5">
         <div>
           <h2 className="text-base font-medium tracking-tight">Neue Aufgabe</h2>
+          {vorlage && (
+            <p className="mt-0.5 text-sm text-leise">
+              Vorschlag des Assistenten – prüfe die Angaben. Gespeichert wird
+              erst mit „Anlegen“.
+            </p>
+          )}
           {tag && (
             // Der Tag steht sichtbar da, nicht nur im Datumsfeld. Wer aus
             // Versehen auf den falschen Tag geklickt hat, sieht es hier -
@@ -229,6 +284,12 @@ export function TerminDialog({
             label="Titel"
             fehler={errors.title?.message}
             {...register('title')}
+          />
+
+          <Textbereich
+            label="Beschreibung"
+            fehler={errors.description?.message}
+            {...register('description')}
           />
 
           {/*

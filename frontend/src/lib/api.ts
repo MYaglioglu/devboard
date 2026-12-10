@@ -40,6 +40,12 @@ export class ApiFehler extends Error {
     message: string,
     readonly status: number,
     readonly felder?: Record<string, string[]>,
+    /**
+     * Der maschinenlesbare Grund einer Ablehnung, wo das Backend einen
+     * mitschickt - etwa `DEMO_LIMIT` bei einem 429 des Assistenten. Fehlt er
+     * bei einem 429, war es die allgemeine Anfragegrenze je IP-Adresse.
+     */
+    readonly grund?: string,
   ) {
     super(message);
     this.name = 'ApiFehler';
@@ -49,6 +55,7 @@ export class ApiFehler extends Error {
 interface FehlerKoerper {
   message?: string | string[];
   errors?: Record<string, string[]>;
+  grund?: string;
 }
 
 async function baueFehler(antwort: Response): Promise<ApiFehler> {
@@ -63,7 +70,7 @@ async function baueFehler(antwort: Response): Promise<ApiFehler> {
     ? koerper.message.join(', ')
     : (koerper.message ?? `Anfrage fehlgeschlagen (HTTP ${antwort.status})`);
 
-  return new ApiFehler(meldung, antwort.status, koerper.errors);
+  return new ApiFehler(meldung, antwort.status, koerper.errors, koerper.grund);
 }
 
 /**

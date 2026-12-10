@@ -50,6 +50,33 @@ vi.mock('@/components/repository-verbindung', () => ({
   ),
 }));
 
+/**
+ * Assistent und Dialog als Attrappen - wieder wegen `useAuth`, und weil beide
+ * eigene Tests haben. Die Attrappen machen die VERDRAHTUNG sichtbar: Ein
+ * Klick reicht eine Vorlage nach oben, der Dialog zeigt, was bei ihm ankommt.
+ * Genau das entscheidet die Seite.
+ */
+vi.mock('@/components/board-assistent', () => ({
+  BoardAssistent: ({
+    beimUebernehmen,
+  }: {
+    beimUebernehmen: (vorlage: { title: string }) => void;
+  }) => (
+    <button
+      type="button"
+      onClick={() => beimUebernehmen({ title: 'Aus dem Vorschlag' })}
+    >
+      Vorschlag übernehmen
+    </button>
+  ),
+}));
+
+vi.mock('@/components/termin-dialog', () => ({
+  TerminDialog: ({ vorlage }: { vorlage: { title: string } | null }) => (
+    <div data-testid="dialog">{vorlage ? vorlage.title : 'zu'}</div>
+  ),
+}));
+
 vi.mock('next/navigation', () => ({
   useParams: () => ({ orgId: 'org-1', projectId: 'p1' }),
   useRouter: () => ({ push }),
@@ -179,6 +206,30 @@ describe('Projektseite', () => {
     render(<ProjektSeite />);
 
     expect(screen.getByTestId('board')).toHaveTextContent('bearbeitbar');
+  });
+
+  it('oeffnet den Anlegen-Dialog mit dem uebernommenen Vorschlag', async () => {
+    mitProjekt(projekt());
+    render(<ProjektSeite />);
+    expect(screen.getByTestId('dialog')).toHaveTextContent('zu');
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Vorschlag übernehmen' }),
+    );
+
+    expect(screen.getByTestId('dialog')).toHaveTextContent('Aus dem Vorschlag');
+  });
+
+  it('zeigt bei einem archivierten Projekt keinen Assistenten', () => {
+    // Das Backend antwortet dort 404 - und anlegen liesse sich nichts.
+    mitProjekt(projekt({ archivedAt: '2026-08-12T10:00:00.000Z' }));
+
+    render(<ProjektSeite />);
+
+    expect(
+      screen.queryByRole('button', { name: 'Vorschlag übernehmen' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId('dialog')).not.toBeInTheDocument();
   });
 
   it('zeigt einem MEMBER keine Verwaltung', () => {

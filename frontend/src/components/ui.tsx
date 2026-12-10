@@ -14,6 +14,7 @@ import type {
   InputHTMLAttributes,
   ReactNode,
   SelectHTMLAttributes,
+  TextareaHTMLAttributes,
 } from 'react';
 
 /**
@@ -149,6 +150,63 @@ export function Auswahl({
       >
         {children}
       </select>
+      {fehler && (
+        <span
+          id={fehlerId}
+          role="alert"
+          className="text-xs text-red-600 dark:text-red-400"
+        >
+          {fehler}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Mehrzeiliges Eingabefeld - dieselbe Aufteilung wie bei `Feld`.
+ *
+ * Ein eigener Baustein statt eines `as`-Schalters an `Feld`: Die Attribute
+ * von `<input>` und `<textarea>` unterscheiden sich (`type` gibt es nur
+ * beim einen, `rows` nur beim anderen), und ein gemeinsamer Typ muesste
+ * beides erlauben - also auch Unsinn.
+ */
+export function Textbereich({
+  label,
+  fehler,
+  id,
+  ...rest
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  label: string;
+  fehler?: string;
+}) {
+  const erzeugteId = useId();
+  const feldId = id ?? erzeugteId;
+  const fehlerId = `${feldId}-fehler`;
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label
+        htmlFor={feldId}
+        className="text-sm font-medium text-zinc-700 dark:text-zinc-300"
+      >
+        {label}
+      </label>
+      <textarea
+        rows={3}
+        {...rest}
+        id={feldId}
+        aria-invalid={fehler ? true : undefined}
+        aria-describedby={fehler ? fehlerId : undefined}
+        className={`rounded-lg border px-3 py-2 text-sm outline-none transition
+          focus:ring-2 focus:ring-emerald-500/40
+          dark:bg-zinc-900 dark:text-zinc-100
+          ${
+            fehler
+              ? 'border-red-500 dark:border-red-500'
+              : 'border-zinc-300 dark:border-zinc-700'
+          }`}
+      />
       {fehler && (
         <span
           id={fehlerId}

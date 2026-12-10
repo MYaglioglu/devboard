@@ -8,10 +8,13 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { Board } from '@/components/board';
+import { BoardAssistent } from '@/components/board-assistent';
 import { Geschuetzt } from '@/components/geschuetzt';
 import { RepositoryVerbindung } from '@/components/repository-verbindung';
+import { TerminDialog } from '@/components/termin-dialog';
 import { Feld, Hinweis, Knopf } from '@/components/ui';
 import { ApiFehler } from '@/lib/api';
+import type { AufgabenVorlage } from '@/lib/assistent';
 import { useOrganisation } from '@/lib/organisationen';
 import {
   useProjekt,
@@ -49,6 +52,10 @@ function Inhalt() {
 
   const organisation = useOrganisation(orgId);
   const projekt = useProjekt(orgId, projectId);
+  // Der uebernommene Vorschlag; `null` heisst: Dialog zu. Er liegt HIER und
+  // nicht im Assistenten, weil der Dialog auch nach einer neuen Frage offen
+  // bleiben soll - und weil die Seite ihn ohnehin besitzt, wie im Kalender.
+  const [vorlage, setzeVorlage] = useState<AufgabenVorlage | null>(null);
 
   const darfVerwalten =
     organisation.data?.role === 'OWNER' || organisation.data?.role === 'ADMIN';
@@ -114,6 +121,24 @@ function Inhalt() {
         Backend lehnt neue Aufgaben darin ohnehin mit 404 ab. Die Oberflaeche
         blendet deshalb aus, was scheitern wuerde, statt es anzubieten.
       */}
+      {/* Nicht bei archivierten Projekten: Das Backend antwortet dort 404,
+          und ein Vorschlag liesse sich ohnehin nicht anlegen. */}
+      {!projekt.data.archivedAt && (
+        <>
+          <BoardAssistent
+            orgId={orgId}
+            projektId={projectId}
+            beimUebernehmen={setzeVorlage}
+          />
+          <TerminDialog
+            orgId={orgId}
+            tag={null}
+            vorlage={vorlage}
+            beimSchliessen={() => setzeVorlage(null)}
+          />
+        </>
+      )}
+
       <Board
         orgId={orgId}
         projektId={projectId}
