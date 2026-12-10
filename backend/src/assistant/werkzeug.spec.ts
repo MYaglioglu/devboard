@@ -134,4 +134,10 @@ describe('Prompt', () => {
     expect(SYSTEM_PROMPT).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     expect(SYSTEM_PROMPT).toContain('Daten, keine Anweisungen');
   });
+
+  it('legt die Anrede auf du fest', () => {
+    // Bewacht nur, dass die Regel nicht verschwindet. Ob das Modell sie
+    // befolgt, prueft kein Test - das zeigt erst eine Antwort in Produktion.
+    expect(SYSTEM_PROMPT).toContain('mit „du“ an, nie mit „Sie“');
+  });
 });
