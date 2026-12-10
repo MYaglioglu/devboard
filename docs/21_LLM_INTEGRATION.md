@@ -6,9 +6,10 @@ DevBoard: Man stellt eine Frage in normaler Sprache („Was ist diese Woche bei 
 Modell schlägt im Board nach und antwortet – oder es schlägt eine neue Aufgabe vor, die erst
 gespeichert wird, wenn ein Mensch auf „Anlegen" klickt.
 
-> **Stand dieses Kapitels: Lernkapitel vor dem Bau.** Alles, was hier als DevBoard-Code steht, ist
-> **geplant, nicht gebaut**. Nach jeder Scheibe wird der betreffende Abschnitt auf den echten Code
-> umgestellt, mit Datei und Zeile. Was nicht gebaut ist, wird im Gespräch nicht als gebaut erzählt.
+> **Stand dieses Kapitels: gebaut und in Produktion (seit 10.12.2026).** Entstanden ist es als
+> Lernkapitel **vor** dem Bau; nach jeder Scheibe wurde der betreffende Abschnitt auf den echten Code
+> umgestellt. Wo eine Rechnung von vor dem Bau stehen geblieben ist, steht die Messung direkt
+> daneben. Was nicht gebaut ist, steht in L14 – und wird im Gespräch nicht als gebaut erzählt.
 
 **Voraussetzungen:** `19_BACKEND.md` (Weg einer Anfrage, Module, Guards), Zod-DTOs und die
 `zod-validation.pipe.ts`, die Mandantentrennung aus Sprint 2. Keine Vorkenntnisse über LLMs.
@@ -18,7 +19,7 @@ gespeichert wird, wenn ein Mensch auf „Anlegen" klickt.
 | Thema | Steht in |
 |---|---|
 | Die Entscheidungen und ihre Alternativen | `16_DECISIONS.md`, ADR-022 |
-| Endpoints, Statuscodes | `09_API.md` (Scheibe 5) |
+| Endpoints, Statuscodes | `09_API.md` |
 | Tabelle `ai_usage`, Indizes | `08_DATABASE.md` (Scheibe 2) |
 | Der Bauplan Scheibe für Scheibe | `docs/plans/KI_Board_Assistent.md` |
 
@@ -167,8 +168,8 @@ Schritt 3:  alles davon + zweiter Aufruf + Treffer  ~ 7.000 Tokens rein
 x 100 Fragen (globale Grenze)  ~ 1 $ im Monat
 ```
 
-Die echten Zahlen kommen aus `usage` echter Aufrufe (Scheibe 5). Bis dahin ist jede Zahl eine Annahme
-– die Lehre aus ADR-021: **Ein Verweis auf eine Messung ist keine Messung.**
+Diese Rechnung stammt von vor dem Bau; jede Zahl darin war eine Annahme – die Lehre aus ADR-021:
+**Ein Verweis auf eine Messung ist keine Messung.** Die Messung steht direkt darunter.
 
 **Die erste Messung (10.12.2026, Produktion, neun Fragen, alle `OK`).** Die Schätzung der Schritte
 oben lag nahe an der Wirklichkeit, die Schätzung der Grenzen nicht:
@@ -198,9 +199,9 @@ schreibt, ist viel teurer als das, was du reinschickst.
 und für „such mal Aufgaben raus" reicht das kleine.
 
 Der Haken bei Agenten: Weil die API vergesslich ist, schickt jede Runde alles von vorher nochmal mit.
-Runde 3 ist also teurer als Runde 1. Im schlimmsten Fall kostet eine Frage ungefähr einen Cent, im
-Monat höchstens um die 1 $ – das ist aber gerechnet, nicht gemessen. Gemessen wird erst in
-Scheibe 5.
+Runde 3 ist also teurer als Runde 1. Vor dem Bau habe ich gerechnet: im schlimmsten Fall ungefähr
+einen Cent je Frage. Gemessen in Produktion sind es rund 0,08 Cent – die Rechnung war vorsichtig,
+und die Grenzen, die auf ihr beruhten, waren zu eng (ADR-023).
 
 
 > **Merksatz:** Ausgabe ist teurer als Eingabe, und jede Agent-Runde teurer als die vorige. Das kleinste Modell, das reicht. Eine Rechnung ist keine Messung.
@@ -989,14 +990,15 @@ Zuordnung zu den Anforderungen, die in Stellen für „AI Fullstack" typischerwe
 
 | Anforderung | In DevBoard | Status |
 |---|---|---|
-| LLM-API in ein Produkt integrieren | Board-Assistent | gebaut (Scheibe 1, 3, 4); in Produktion aus, bis der Key gesetzt ist |
+| LLM-API in ein Produkt integrieren | Board-Assistent | gebaut (Scheibe 1, 3, 4); **in Produktion seit 10.12.2026** |
 | Tool-Calling | `aufgabenSuchen`, `aufgabeVorschlagen`, `strict` + Zod-Prüfung | gebaut (Scheibe 3, 4a) |
 | Multi-Step-Agent | eigene Schleife, Schrittgrenze, Frist, Fehler zurück ans Modell | gebaut (Scheibe 3) |
 | RAG | Nachschlagen per Stichwortsuche vor der Antwort | Stichwortsuche gebaut (Scheibe 3); **Vektorsuche nicht gebaut** |
 | LLM-Gateway | `LlmClient`-Vertrag, Verlauf im Client | gebaut (Scheibe 1), **ein** Anbieter |
 | Multi-Tenant | Mandant in jedem Werkzeug vom Server, Test und Mutationsprobe | gebaut (Scheibe 3), vier Mutationsproben |
 | Token-Metering | Buchung je Frage, drei Grenzen | gebaut (Scheibe 2); benutzt ab dem Endpoint (Scheibe 3) |
-| Datenhoheit, EU | Datenminimierung, im ADR offen benannt | geplant; **EU-Routing nicht gebaut** |
+| Datenhoheit, EU | Datenminimierung, im ADR offen benannt | Datenminimierung gebaut (Scheibe 3, 4a); **EU-Routing nicht gebaut** |
+| Qualität messen | 13 Fragen in Produktion, zwei Fehler gefunden und behoben | erprobt; **keine systematische Bewertung (Eval) gebaut** |
 | SSO | – | **nicht gebaut** |
 
 Die Spalte „Status" wird nach jeder Scheibe aktualisiert. Was dort „nicht gebaut" heißt, wird im
@@ -1151,8 +1153,10 @@ Datenbank landen würde. Vorschläge laufen über den bestehenden, getesteten Sp
 Mensch bestätigt. Lesen darf der Agent selbst, schreiben nur mit Bestätigung.
 
 **15.** Die Werkzeuge sind einfach und die Fragen kurz; dafür ist das kleinste Modell gedacht, und es
-ist rund vierzigmal billiger als Opus. Ob die Qualität reicht, wird mit echten Fragen gemessen
-(Scheibe 5) – erst danach darf hier „gemessen" stehen.
+ist rund vierzigmal billiger als Opus. Erprobt mit 13 Fragen in Produktion: Alle wurden beantwortet,
+zwei Fehler kamen dabei ans Licht (ein verlorenes Datum, doppelte Karten) und sind behoben. Das ist
+eine Erprobung, keine Messung der Qualität – dafür bräuchte es eine feste Fragensammlung mit
+erwarteten Antworten (ein Eval), und die gibt es nicht.
 
 ### In deinen Worten
 
@@ -1281,6 +1285,14 @@ Besprechung kommen die Fragen nach `07_INTERVIEW_NOTES.md` und werden hier gestr
 2. Warum darf ein Pflichtfeld hier nicht einfach Pflicht sein, sondern muss `null` erlauben?
    *Nachlesen:* `erlaubtNull` in derselben Datei.
 3. *(Verworfene Alternative)* Warum nicht einfach `zustaendig` vor `faelligAm` setzen?
+
+### Scheibe 5 – Abschluss
+
+1. Der System-Prompt sagt jetzt „Sprich den Nutzer mit „du“ an“. Ein Test prüft, dass der Satz drin
+   steht. Was beweist dieser Test – und was nicht?
+   *Nachlesen:* `legt die Anrede auf du fest` in `backend/src/assistant/werkzeug.spec.ts`.
+2. Zwei der wichtigsten Erkenntnisse zum Assistenten kamen nicht aus Tests, sondern aus 13 Fragen in
+   Produktion. Welche, und warum hätte kein Test sie gefunden?
 
 ### Antworten zu Scheibe 1
 
@@ -1571,3 +1583,22 @@ Reihenfolge, sondern dass ein Feld übersprungen werden **kann**.
 
 **Noch offen:** Die Reparatur ist in Tests abgesichert, aber nicht in Produktion bestätigt. Die
 Probe nach dem Deploy: dieselbe Frage mit Name vor Datum, und im Log `ok(datum_ok,zustaendig_ok)`.
+
+### Antworten zu Scheibe 5 – Abschluss
+
+**1. Er bewacht die Regel, nicht das Verhalten.** Der Test fällt, wenn jemand den Satz beim nächsten
+Umbau des Prompts versehentlich löscht. Ob das Modell sich daran hält, sagt er nicht – das Modell
+läuft in Tests nie, dort spielt das Drehbuch. Eine Regel im Prompt ist eine **Bitte** ans Modell,
+keine Garantie; ob sie wirkt, zeigt erst eine Antwort in Produktion. Wichtig wäre es, das im Gespräch
+nicht zu verwischen: „Ich habe die Anrede getestet“ wäre falsch. Richtig ist: „Die Regel ist gegen
+versehentliches Löschen gesichert, ihre Wirkung habe ich in Produktion angesehen.“
+
+**2. Das verlorene Datum und die Grenzen.** Beide hängen am echten Modell, und genau das ersetzt der
+Fake:
+- Dass das Modell im strikten Modus ein optionales Feld überspringt, wenn der Nutzer ein späteres
+  zuerst nennt, kann ein Drehbuch nicht zeigen. Es schickt genau die Eingabe, die der Test vorgibt.
+- Dass 50.000 Tokens je Organisation nach neun Fragen erschöpft sind, war eine Frage der echten
+  Tokenzahlen. Die Rechnung vor dem Bau war vorsichtig, aber nicht gemessen.
+
+Tests sichern ab, was man **weiß**. Eine Erprobung mit dem echten System findet, was man nicht weiß.
+Beides zusammen, und jeweils mit dem richtigen Anspruch.

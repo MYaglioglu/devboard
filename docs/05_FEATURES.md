@@ -105,3 +105,18 @@ Mandanten gäbe es noch nichts, worauf sich eine Rolle beziehen könnte.
 
 - `tasks.organizationId` mit zusammengesetztem Fremdschlüssel auf `projects(id, organizationId)` –
   nachgezogen, nachdem die eigene Messung die Index-Entscheidung widerlegt hat (ADR-021)
+
+## F9 – Board-Assistent *(ADR-022 – in Produktion seit 10.12.2026)*
+
+Nicht Teil des ursprünglichen Umfangs aus ADR-003; aufgenommen mit ADR-022.
+
+- [x] Frage in normaler Sprache auf der Projektseite, Antwort mit Bezug auf die Aufgaben des Projekts
+- [x] Der Assistent schlägt selbst nach (`aufgabenSuchen`), statt zu raten
+- [x] Neue Aufgaben nur als Vorschlag; gespeichert wird erst durch einen Klick im Anlegen-Dialog
+- [x] Ein angelegter Vorschlag zeigt „Angelegt ✓“ und lässt sich nicht zweimal anlegen
+- [x] Ohne API-Key startet alles, das Eingabefeld bleibt unsichtbar
+- [x] Verbrauch je Mandant gezählt, Grenzen je Organisation, für die Demo und global
+- [x] Keine echten API-Aufrufe in Tests
+
+**Bewusst nicht gebaut:** Vektorsuche (RAG mit Embeddings), EU-Routing, ein zweiter Anbieter, eine
+systematische Qualitätsbewertung (Eval) – siehe Kapitel 21, L14.

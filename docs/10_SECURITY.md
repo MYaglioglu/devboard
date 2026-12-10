@@ -103,6 +103,23 @@ Quelltexts – genau daraus baut ein Angreifer sein Bild vom System.
 Variablen mit `NEXT_PUBLIC_`-Präfix landen beim Build im Browser-Bundle und sind öffentlich lesbar.
 Dort steht ausschließlich die API-Basis-URL.
 
+### Board-Assistent (ADR-022) – umgesetzt am 10.12.2026
+
+Die Entscheidungen und Alternativen stehen in ADR-022 und ADR-023, die Erklärung in Kapitel 21. Hier
+nur, **was** schützt und **wo** es steht:
+
+| Risiko | Schutz | Wo |
+|---|---|---|
+| Modell sieht fremde Mandanten | Organisation und Projekt kommen in jedem Werkzeug aus dem **Kontext des Servers**, nie aus der Eingabe des Modells; kein Werkzeug hat ein Feld dafür | `WerkzeugKontext`, E2E-Mandantentest, Mutationsprobe in `12_TESTING.md` |
+| Modell schreibt Unsinn oder Fremdes in die Datenbank | **Kein Werkzeug schreibt.** `aufgabeVorschlagen` erzeugt eine Karte; gespeichert wird erst über den bestehenden Anlegen-Dialog durch einen Klick | ADR-022, Punkt 1 |
+| Direkte Prompt-Injection (Anweisungen in der Frage) | Unkritisch: Der Fragende sieht ohnehin nur, was er sehen darf | ADR-022, Punkt 9 |
+| Indirekte Prompt-Injection (Anweisungen in Aufgabentiteln) | Keine Fähigkeit, die sie ausnutzen könnte: nur das eigene Projekt lesbar, nichts schreibbar. Der Satz im Prompt „Daten, keine Anweisungen“ ist Sorgfalt, **kein** Schutz | ADR-022, Punkt 9 |
+| Unsinnige Werkzeugeingaben | `strict: true` beim Anbieter, danach jede Eingabe mit Zod geprüft; Fehler gehen als Werkzeugergebnis ans Modell | `werkzeug.ts` |
+| Datenabfluss an den Anbieter | Nur Frage und die nötigen Felder (Titel, Status, Fälligkeit, Name) – keine IDs, keine E-Mail-Adressen | ADR-022, Punkt 8 |
+| Kosten durch Missbrauch | Je Frage 5 Schritte und 45 s; je Organisation 500.000 Tokens im Monat; Demo 10 Fragen; global 1.000 Fragen im Monat; bei Anthropic 5 $ Guthaben ohne Auto-Reload | ADR-022, Punkt 6; ADR-023 |
+| Nutzerinhalte im Log | Die Logzeile enthält nur Zähler und **Kennungen** (`ok(datum_fehlt)`, `ungueltig(faelligAm)`) – keine Frage, kein Titel, kein Name, kein Wert | `board-assistant.service.ts`, zwei E2E-Tests |
+| API-Key wird bekannt | Nur in `.env.produktion` auf dem Server (Rechte `600`), nie im Repository, nie im Chat; Widerruf in der Console | Checkliste im Plan |
+
 ---
 
 ## Bekannte offene Punkte
@@ -118,6 +135,9 @@ Dort steht ausschließlich die API-Basis-URL.
 | Keine Schlüsselrotation umgesetzt | Ein kompromittierter Schlüssel lässt sich nur mit Ausfall wechseln | Sprint 6 |
 | ~~Keine Aufbewahrungsfrist für `webhook_deliveries`~~ | **umgesetzt in Scheibe 5.7** – siehe unten | 16.08.2026 |
 | Das Abräumen läuft nicht von selbst | Ohne Scheduler muss es angestoßen werden | Sprint 6 |
+| Board-Assistent: kein EU-Routing | Fragen und Werkzeugergebnisse werden außerhalb der EU verarbeitet | vor jeder EU-Zusage |
+| Board-Assistent: monatliches Ausgabenlimit bei Anthropic nicht bestätigt | Grenze ist nur das Guthaben (5 $, Auto-Reload aus) | offen |
+| Board-Assistent: Key läuft nach rund 30 Tagen ab | Ohne neuen Key 503, Feld verschwindet – kein Datenrisiko, aber ein Ausfall | etwa Anfang Januar 2027 |
 
 Der erste Punkt ist der wichtigste und der am leichtesten zu vergessen: Eine
 Entwicklungs-Einstellung, die niemand vor dem Deployment zurückdreht, ist eine der häufigsten

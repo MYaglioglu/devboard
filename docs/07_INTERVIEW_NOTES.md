@@ -3848,3 +3848,87 @@ So gibt es genau einen Dialog, und der Kalender **meldet** nur, welcher Tag gekl
 Der Nebeneffekt ist der, auf den es mir ankommt: Der Komponententest des Kalenders braucht keine Attrappe. Er reicht eine Funktion hinein und sieht nach, ob sie mit dem richtigen Datum gerufen wurde – kein Zwischenspeicher, kein `vi.mock`, kein Netzwerk.
 
 Ein Test dazu prüft den Grenzfall, der leicht durchrutscht: Ein Klick auf den **31. August** im September-Raster muss den August melden. Wäre dort der angezeigte Monat verdrahtet statt des Tages, läge die Aufgabe einen Monat daneben – und im Kalender sähe es richtig aus.
+
+
+## Board-Assistent (ADR-022, ADR-023)
+
+Die Lernfragen zu jeder Scheibe stehen mit Antworten am Ende von Kapitel 21. Hier die Fragen, die im
+Gespräch zu erwarten sind – kürzer, und so beantwortet, wie ich es sagen würde.
+
+### 219. Warum darf Ihr Assistent keine Aufgaben selbst anlegen?
+
+Weil dann jeder Fehler des Modells und jede gelungene Prompt-Injection direkt in der Datenbank
+landet. Lesen darf der Agent selbst, schreiben nur mit Bestätigung: `aufgabeVorschlagen` erzeugt eine
+Karte, und erst der Klick im bestehenden Anlegen-Dialog speichert – über denselben, getesteten Pfad
+wie jede andere Aufgabe. Der Preis ist ein Klick mehr. Für ein Board, in dem mehrere Leute arbeiten,
+halte ich das für den richtigen Preis.
+
+### 220. Wie stellen Sie sicher, dass das Modell keine Aufgaben anderer Organisationen sieht?
+
+Das Modell bestimmt den Mandanten nie. Organisation und Projekt kommen in jedem Werkzeug aus dem
+Kontext des Servers, der Nutzer ist vorher durch denselben Guard gelaufen wie jede andere Anfrage.
+Das Werkzeugschema hat gar kein Feld dafür – was nicht da ist, kann das Modell nicht falsch füllen.
+Abgesichert mit einem E2E-Test mit zwei Organisationen und einer Mutationsprobe: Filter raus, Test
+rot.
+
+### 221. Warum eine eigene Agent-Schleife statt eines Frameworks oder des Tool-Runners aus dem SDK?
+
+Weil die Schleife der Teil ist, an dem die Grenzen hängen: höchstens fünf Schritte, eine Frist von
+45 Sekunden, Buchung des Verbrauchs auch im Fehlerfall, höchstens drei Vorschläge je Frage. So stehen
+sie an einer Stelle, in einer Methode, die ich an einem Whiteboard erklären kann. Der Tool-Runner ist
+im TypeScript-SDK außerdem noch Beta, und mit einem Framework hätte ich dieselben Grenzen in dessen
+Erweiterungspunkten gesucht. Für mehr Werkzeuge, parallele Agenten oder
+Wiederaufnahme nach einem Absturz würde ich die Frage neu stellen.
+
+### 222. Was kostet eine Frage – und woher wissen Sie das?
+
+Gemessen, nicht gerechnet: 13 Fragen in Produktion, rund 0,08 Cent je Frage im Mittel, alle 13
+zusammen etwa ein Cent. Die Zahlen kommen aus der eigenen Tabelle `ai_usage`, die jede Frage mit
+Tokens und Schritten bucht. Interessanter als die Zahl war, was sie zeigte: Die Kosten hängen an der
+**Zahl der Schritte**, nicht an der Länge der Frage. Und meine Grenzen, vorher aus einer vorsichtigen
+Rechnung abgeleitet, waren zehnmal zu eng – die Organisationsgrenze war nach neun Fragen erreicht.
+Angehoben habe ich sie mit einem eigenen ADR, nicht still in einer Umgebungsvariablen.
+
+### 223. Wie testen Sie Code, der ein Sprachmodell aufruft?
+
+Gar nicht gegen das echte Modell – in Tests gibt es keine API-Aufrufe. Der Service kennt nur den
+Vertrag `LlmClient`; in Tests steht dahinter ein Fake, der ein **Drehbuch** abspielt: Schritt 1 ruft
+dieses Werkzeug auf, Schritt 2 antwortet. Damit lässt sich jede Lage herstellen, auch die seltenen:
+ungültige Eingabe, vier Vorschläge statt drei, Zeitüberschreitung. Was der Fake nicht kann, sage ich
+dazu: Er zeigt nicht, wie das echte Modell sich verhält. Genau daher kam der wichtigste Fehler.
+
+### 224. Erzählen Sie von einem Fehler, den Sie erst in Produktion gefunden haben.
+
+„Leg an: Einladung erneut senden, für Murat, bis 20.12.“ ergab Karten ohne Datum, fünfmal. Mit
+„bis morgen“ ging es. Die Logs halfen nicht – Inhalte logge ich bewusst nicht. Also zwei Fragen mit
+vertauschter Satzstellung: Datum vor Name ging, Name vor Datum nicht. Im Schema stand das Datum vor
+dem Namen, beide optional. Im strikten Modus schreibt das Modell die Felder offenbar in
+Schema-Reihenfolge und kommt an ein übersprungenes optionales Feld nicht mehr zurück. Das ist
+beobachtet, nicht dokumentiert, und so sage ich es auch. Die Reparatur: Jedes Feld ist Pflicht und
+darf `null` sein – dann muss das Modell an jedem vorbei. Ein optionales Feld ohne `null` lehnt der
+Code ab, sonst müsste das Modell ein Datum erfinden.
+
+### 225. Wie finden Sie Fehler, wenn Sie Fragen und Antworten nicht loggen?
+
+Mit Kennungen statt Inhalten. Die Logzeile nennt je Werkzeugaufruf, *was* passiert ist:
+`aufgabeVorschlagen:ok(datum_fehlt)`, `ungueltig(faelligAm)`, `ersetzt`. Kein Titel, kein Name, kein
+Datum – bei ungültiger Eingabe nicht einmal die Meldung der Validierung, weil die den Wert enthalten
+kann. Zwei Tests prüfen beides: dass die Kennung da ist und der Inhalt nicht. Entstanden ist das
+übrigens erst, nachdem mir genau diese Information beim Datumsfehler fehlte.
+
+### 226. Wie gehen Sie mit Prompt-Injection um?
+
+Ich unterscheide. Direkt – jemand schreibt Anweisungen in seine Frage – ist hier unkritisch: Er sieht
+ohnehin nur, was er sehen darf. Indirekt – Anweisungen in einem Aufgabentitel, die das Modell beim
+Nachschlagen liest – ist der ernste Fall. Dagegen hilft kein Satz im Prompt zuverlässig. Was hilft,
+ist, dass das Modell nichts **kann**, das sich ausnutzen ließe: nur das eigene Projekt lesen, nichts
+schreiben, jeder Vorschlag braucht einen Menschen.
+
+### 227. Was ist an Ihrem Assistenten nicht gebaut?
+
+Keine Vektorsuche – nachgeschlagen wird per Stichwort; findet „Anmeldung“ nicht „Login“, versucht das
+Modell ein anderes Wort. Kein EU-Routing – die Verarbeitung findet außerhalb der EU statt, im ADR
+offen benannt; für ein Produkt mit EU-Zusage nicht übertragbar. Ein Anbieter, aber hinter einem
+eigenen Vertrag. Und keine systematische Qualitätsbewertung: 13 Fragen in Produktion sind eine
+Erprobung, kein Eval. Den nächsten Schritt würde ich dort machen – eine feste Fragensammlung mit
+erwarteten Ergebnissen, die bei jeder Änderung am Prompt läuft.

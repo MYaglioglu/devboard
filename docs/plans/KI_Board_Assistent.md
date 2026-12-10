@@ -335,10 +335,15 @@ Die zwei Regeln, auf die sich alles zurückführen lässt:
       (`.nullish()` in Zod). `alsWerkzeugSchema` lehnt ein optionales Feld ohne `null` ab – sonst
       müsste das Modell einen Wert erfinden. Gilt für beide Werkzeuge. Verworfen: Felder
       umsortieren (verschiebt das Problem nur).
-    - **Noch nicht in Produktion bestätigt.** Prüfung nach dem Deploy: dieselbe Frage mit Name vor
-      Datum, und die Logzeile muss `ok(datum_ok,zustaendig_ok)` zeigen.
+    - **In Produktion bestätigt (10.12.2026):** dieselbe Satzstellung, Name vor Datum, ergibt jetzt
+      **eine** Karte **mit** Datum. Die Logzeile wurde dabei nicht abgelesen.
 
 ## Scheibe 5 – Doku und Betrieb
+
+> **Abgeschlossen am 10.12.2026.** Gemessen wurde mit 13 Fragen in Produktion (`ai_usage`); die
+> Zahlen stehen in Kapitel 21 („Die erste Messung“) und in ADR-023. **Nicht gemessen:** die Dauer
+> je Frage – sie steht nur im Log, nicht in `ai_usage`, und wurde nicht ausgewertet. Dazu kam die
+> Anrede: Der Prompt legt „du“ fest, weil das Modell manchmal siezte.
 
 - `docs/09_API.md`: beide Endpoints mit allen Antwortcodes.
 - `docs/08_DATABASE.md`: `ai_usage`, Indizes mit Begründung.
@@ -465,11 +470,14 @@ Schritte, Ergebnis) und schreibt sie in die Doku – ohne Key, ohne Zugriff auf 
 - [x] Organisation und Projekt kommen in jedem Werkzeug vom Server; Mandantentest und Mutationsprobe grün
 - [x] Werkzeugeingaben mit Zod geprüft; Fehler gehen als Werkzeugergebnis ans Modell
 - [x] Schrittgrenze und Gesamtfrist getestet
-- [x] Demo-Grenze (3 Fragen) und globale Grenze (100 pro Monat) getestet – auch der Bot-Fall
-- [ ] Bei Anthropic: kleines Guthaben, automatisches Aufladen aus, Ausgabenlimit gesetzt
-- [ ] EU-Frage im ADR offen benannt, EU-Routing als nicht gebaut markiert
+- [x] Demo-Grenze und globale Grenze getestet – auch der Bot-Fall (seit ADR-023: 10 und 1.000)
+- [ ] Bei Anthropic: kleines Guthaben, automatisches Aufladen aus, Ausgabenlimit gesetzt –
+      **teilweise:** 5 $ Guthaben und Auto-Reload aus (10.12.2026). Ein eigenes monatliches
+      Ausgabenlimit ist nicht bestätigt; bis dahin ist das Guthaben die Grenze.
+- [x] EU-Frage im ADR offen benannt, EU-Routing als nicht gebaut markiert (ADR-022, Punkt 8;
+      Kapitel 21, L14)
 - [x] Alle Tests grün, keine echten API-Aufrufe in CI
-- [ ] Doku aktualisiert, nur Gebautes und Gemessenes, Key nur als Secret
+- [x] Doku aktualisiert, nur Gebautes und Gemessenes, Key nur als Secret (10.12.2026)
 
 ---
 
