@@ -16,7 +16,7 @@ export const MAX_TREFFER = 20;
 const datum = z.iso.date({ error: 'Datum im Format JJJJ-MM-TT erwartet' });
 
 /**
- * Die Parameter von `aufgabenSuchen`. Alle optional: "Was ist offen?" braucht
+ * Die Parameter von `aufgabenSuchen`. Alle duerfen null sein: "Was ist offen?" braucht
  * nur `status`, "Was hat Max?" nur `zustaendig`.
  *
  * Kein Parameter fuer Organisation oder Projekt - siehe `WerkzeugKontext`.
@@ -36,26 +36,26 @@ export const aufgabenSuchenSchema = z
       .trim()
       .min(1)
       .max(100)
-      .optional()
+      .nullish()
       .describe(
         'Stichwort; gesucht in Titel und Beschreibung, ohne Groß- und Kleinschreibung.',
       ),
     status: z
       .enum(TaskStatus)
-      .optional()
+      .nullish()
       .describe('TODO = offen, IN_PROGRESS = in Arbeit, DONE = erledigt.'),
     zustaendig: z
       .string()
       .trim()
       .min(1)
       .max(100)
-      .optional()
+      .nullish()
       .describe('Name oder Teil des Namens der zuständigen Person.'),
     faelligVon: datum
-      .optional()
+      .nullish()
       .describe('Fällig an oder nach diesem Tag (JJJJ-MM-TT).'),
     faelligBis: datum
-      .optional()
+      .nullish()
       .describe('Fällig an oder vor diesem Tag (JJJJ-MM-TT), einschließlich.'),
   })
   // Datumszeichenketten im Format JJJJ-MM-TT lassen sich als Text vergleichen.

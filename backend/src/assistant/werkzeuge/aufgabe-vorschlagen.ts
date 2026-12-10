@@ -30,31 +30,31 @@ export const aufgabeVorschlagenSchema = z.strictObject({
     .string()
     .trim()
     .max(5000)
-    .optional()
+    .nullish()
     .describe(
-      'Beschreibung in ein bis drei Sätzen. Weglassen, wenn nichts zu sagen ist.',
+      'Beschreibung in ein bis drei Sätzen; null, wenn nichts zu sagen ist.',
     ),
   akzeptanzkriterien: z
     .array(z.string().trim().min(1).max(300))
     .max(10)
-    .optional()
+    .nullish()
     .describe('Prüfbare Kriterien, wann die Aufgabe erledigt ist.'),
   status: z
     .enum(TaskStatus)
-    .optional()
-    .describe('Spalte; weglassen für TODO (offen).'),
+    .nullish()
+    .describe('Spalte; null für TODO (offen).'),
   faelligAm: z.iso
     .date({ error: 'Datum im Format JJJJ-MM-TT erwartet' })
-    .optional()
+    .nullish()
     .describe(
-      'Fälligkeit (JJJJ-MM-TT). Nur angeben, wenn der Nutzer einen Termin nennt.',
+      'Fälligkeit (JJJJ-MM-TT). null, wenn der Nutzer keinen Termin nennt.',
     ),
   zustaendig: z
     .string()
     .trim()
     .min(1)
     .max(100)
-    .optional()
+    .nullish()
     .describe('Name der zuständigen Person, wie der Nutzer ihn nennt.'),
 });
 
