@@ -804,8 +804,8 @@ Der Plan sah ursprünglich `CASCADE` vor; die Lücke fiel beim Bau auf, nicht be
 
 Die globale Grenze zählt alle Zeilen eines Monats. Ein eigener Index darauf lohnt sich erst, wenn die
 Tabelle so groß ist, dass das Durchlesen teurer wird als der Umweg über den Index – und jeden Index
-bezahlt jede Buchung mit. Diese Tabelle begrenzt sich selbst: Die globale Grenze lässt rund 100
-Zeilen im Monat zu. **Fällt die globale Grenze einmal weg, ist diese Entscheidung neu zu treffen.**
+bezahlt jede Buchung mit. Diese Tabelle begrenzt sich selbst: Die globale Grenze lässt rund 1.000
+Zeilen im Monat zu (bis ADR-023: 100). **Fällt die globale Grenze einmal weg, ist diese Entscheidung neu zu treffen.**
 Eine Messung dazu gibt es nicht; bei dieser Größe wäre sie keine Aussage.
 
 #### Warum die CHECK-Bedingung, obwohl der Code keine negativen Zahlen erzeugt

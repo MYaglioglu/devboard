@@ -57,6 +57,10 @@ Die zwei Regeln, auf die sich alles zurückführen lässt:
     Aufruf alles Bisherige mitschickt. Höchstens rund 50.000 Eingabe- und 10.000 Ausgabe-Tokens je
     Frage: `50.000 x 0,10 $ / 1 Mio. + 10.000 x 0,50 $ / 1 Mio. ≈ 0,01 $` je Frage,
     `x 100 Fragen ≈ 1 $` im Monat. Typisch deutlich weniger – die echte Zahl kommt aus der Messung.
+  - **Nach der ersten Messung geändert (10.12.2026, ADR-023):** gemessen ≈ 0,08 Cent je Frage im
+    Mittel, ≈ 0,14 Cent im teuersten Fall. Neue Vorgaben: **500.000 Tokens** je Organisation und
+    Monat (vorher 50.000 – reichte für neun Fragen), **10 Demo-Fragen** (vorher 3), **1.000 Fragen**
+    global im Monat (vorher 100). Ungünstigster Fall ≈ 1,40 $ im Monat.
 - **Keine echten API-Aufrufe in Tests.** Alles läuft gegen einen Fake-Client, der Werkzeugaufrufe
   „spielen" kann.
 - Jede Scheibe endet grün: `npm test`, `npm run test:e2e`, Lint, Build. Danach Lernmodus (Start-Prompt).
@@ -83,9 +87,9 @@ Die zwei Regeln, auf die sich alles zurückführen lässt:
 - `env.schema.ts` erweitern (alles optional, mit Defaults), Tests in `env.schema.spec.ts`:
   - `ANTHROPIC_API_KEY` (optional – fehlt er, ist das Feature aus)
   - `AI_MODEL` (Default `claude-haiku-5-5`)
-  - `AI_MONTHLY_TOKEN_LIMIT_PER_ORG` (Default `50000`) – für Organisationen ohne Demo-Kennzeichen
-  - `AI_DEMO_QUESTION_LIMIT` (Default `3`) – Fragen je Demo-Organisation, insgesamt
-  - `AI_MONTHLY_QUESTION_LIMIT_GLOBAL` (Default `100`) – Fragen pro Monat über alle Organisationen
+  - `AI_MONTHLY_TOKEN_LIMIT_PER_ORG` (Default `500000`, seit ADR-023) – für Organisationen ohne Demo-Kennzeichen
+  - `AI_DEMO_QUESTION_LIMIT` (Default `10`, seit ADR-023) – Fragen je Demo-Organisation, insgesamt
+  - `AI_MONTHLY_QUESTION_LIMIT_GLOBAL` (Default `1000`, seit ADR-023) – Fragen pro Monat über alle Organisationen
   - `AI_MAX_STEPS` (Default `5`) – Modellaufrufe je Frage
   - `AI_TIMEOUT_MS` (Default `15000`) – je Aufruf
   - `AI_DEADLINE_MS` (Default `45000`) – für die ganze Frage
@@ -180,6 +184,7 @@ Die zwei Regeln, auf die sich alles zurückführen lässt:
     abgelaufene Demo-Organisationen; mit Cascade sänke der globale Monatszähler wieder, und ein Bot
     bekäme neue Fragen. Eigener Test dafür.
   - Kein Index auf `createdAt`: Die globale Grenze begrenzt die Tabelle auf rund 100 Zeilen im Monat
+    (seit ADR-023: 1.000)
     (Begründung in `08_DATABASE.md`).
   - Zusätzliches Ergebnis `TIMEOUT` für die Gesamtfrist aus Scheibe 3 – sonst wäre später eine eigene
     Migration nötig.
@@ -378,8 +383,8 @@ Speichern mit `Strg+O`, Enter, verlassen mit `Strg+X`. Einfügen mit **Rechtskli
 `Strg+Umschalt+V`.
 
 **Die anderen Variablen nicht eintragen**, solange es keinen Grund gibt – die Vorgabewerte sind die
-Entscheidungen aus ADR-022 (Modell `claude-haiku-5-5`, 3 Demo-Fragen, 100 Fragen im Monat global,
-50.000 Tokens je Organisation und Monat, 5 Schritte, 15 s je Aufruf, 45 s je Frage). Wer einen Wert
+Entscheidungen aus ADR-022 und ADR-023 (Modell `claude-haiku-5-5`, 10 Demo-Fragen, 1.000 Fragen im
+Monat global, 500.000 Tokens je Organisation und Monat, 5 Schritte, 15 s je Aufruf, 45 s je Frage). Wer einen Wert
 einträgt, ohne ihn zu brauchen, hat eine zweite Wahrheit, die beim nächsten Ändern vergessen wird.
 
 Gegenprobe, **ohne den Key auszugeben**:

@@ -170,6 +170,24 @@ x 100 Fragen (globale Grenze)  ~ 1 $ im Monat
 Die echten Zahlen kommen aus `usage` echter Aufrufe (Scheibe 5). Bis dahin ist jede Zahl eine Annahme
 – die Lehre aus ADR-021: **Ein Verweis auf eine Messung ist keine Messung.**
 
+**Die erste Messung (10.12.2026, Produktion, neun Fragen, alle `OK`).** Die Schätzung der Schritte
+oben lag nahe an der Wirklichkeit, die Schätzung der Grenzen nicht:
+
+```text
+1 Schritt  (ohne Werkzeug)                    1.982 rein        89 raus
+2 Schritte (lesen, antworten)         4.101 – 4.400 rein   140 – 384 raus
+3 Schritte (suchen, vorschlagen, ...) 6.807 – 7.608 rein   697 – 1.352 raus
+
+Mittel je Frage   5.966 Tokens   ≈ 0,08 Cent
+teuerste Frage    8.960 Tokens   ≈ 0,14 Cent
+alle neun        53.694 Tokens   ≈ 0,75 Cent
+```
+
+Was die Zahlen zeigen: Die Kosten hängen an der **Zahl der Schritte**, nicht an der Länge der Frage –
+jeder Schritt schickt den ganzen Verlauf erneut. Und die Grenze von 50.000 Tokens je Organisation war
+nach neun Fragen erreicht, für weniger als einen Cent. Die Grenzen stehen deshalb seit **ADR-023** auf
+500.000 Tokens je Organisation, 10 Demo-Fragen und 1.000 Fragen global.
+
 
 ### In deinen Worten
 
@@ -656,9 +674,9 @@ auch bei Abbruch (`try/finally`) – verbraucht ist verbraucht.
 
 | Grenze | Vorgabe | Gezählt in |
 |---|---|---|
-| global, alle Organisationen | 100 Fragen pro Monat | Fragen |
-| Demo-Organisation | 3 Fragen insgesamt | Fragen |
-| andere Organisation | 50.000 Tokens pro Monat | Tokens |
+| global, alle Organisationen | 1.000 Fragen pro Monat (bis ADR-023: 100) | Fragen |
+| Demo-Organisation | 10 Fragen insgesamt (bis ADR-023: 3) | Fragen |
+| andere Organisation | 500.000 Tokens pro Monat (bis ADR-023: 50.000) | Tokens |
 
 **Warum die globale Grenze.** `POST /auth/demo` legt für jeden Besucher eine eigene Organisation an
 (ADR-020). Ein Limit *pro Organisation* hieße: jeder neue Demo-Besuch, frisches Kontingent. Die
@@ -714,7 +732,7 @@ Davor wird geprüft, ob noch Budget da ist.
 
 Pro Firma reicht nicht, weil die Demo jedem Besucher eine neue Firma gibt – wie beim
 Gratis-Probemonat, den man mit jeder neuen E-Mail-Adresse wieder bekommt. Deshalb gibt es eine
-Gesamtgrenze für alle zusammen: 100 Fragen im Monat. Demo-Besucher dürfen 3 Fragen stellen, dann
+Gesamtgrenze für alle zusammen: 1.000 Fragen im Monat. Demo-Besucher dürfen 10 Fragen stellen, dann
 kommt der Hinweis „Das ist ein Demoprojekt".
 
 Die echte Notbremse ist aber nicht im Code, sondern bei Anthropic: wenig Guthaben aufladen wie bei
@@ -1101,7 +1119,7 @@ Schrittgrenze verhindert, dass sie endlos läuft.
 einschließlich aller Werkzeugergebnisse – die Eingabe wächst mit jedem Schritt.
 
 **8.** Der Demo-Zugang legt für jeden Besucher eine neue Organisation an, jede mit frischem
-Kontingent. Dagegen hilft nur eine globale Grenze (100 Fragen im Monat). Die eigentliche Garantie
+Kontingent. Dagegen hilft nur eine globale Grenze (1.000 Fragen im Monat, seit ADR-023). Die eigentliche Garantie
 liegt beim Anbieter: wenig Guthaben, kein automatisches Aufladen, Ausgabenlimit.
 
 **9.** Beide sehen „noch Platz", beide werden gebucht – die Grenze wird um eine Frage überschritten.
@@ -1230,6 +1248,18 @@ Besprechung kommen die Fragen nach `07_INTERVIEW_NOTES.md` und werden hier gestr
    *Nachlesen:* Projektseite, Zustand `angelegt`; `18_FRONTEND.md`, „Der Board-Assistent“.
 3. Eine Mutationsprobe blieb grün, und trotzdem ist die Stelle geschützt. Wodurch?
    *Nachlesen:* `12_TESTING.md`, Tabelle „angelegte Vorschläge“.
+
+### Nach der ersten Messung – ADR-023
+
+1. Die Grenze von 50.000 Tokens war nach neun Fragen erreicht. Warum hat kein Test das vorher
+   gemerkt, obwohl die Grenze getestet war?
+   *Nachlesen:* `17_MISTAKES_AND_LESSONS.md`, 10.12.2026; ADR-023.
+2. *(Verworfene Alternative)* Warum wurde die Grenze im Code geändert und nicht einfach als
+   Umgebungsvariable auf dem Server höher gesetzt? Und warum keine Ausnahme für das eigene Konto?
+   *Nachlesen:* ADR-023, Alternativen.
+3. *(Brücke zum Produkt)* Die Kosten hängen an der Zahl der Schritte, nicht an der Länge der Frage.
+   Was folgt daraus, wenn man eine Frage billiger machen will?
+   *Nachlesen:* „Die erste Messung“ in diesem Kapitel.
 
 ### Antworten zu Scheibe 1
 
@@ -1445,3 +1475,26 @@ Geschützt ist die Stelle durch den Typ: Der Zustand ist ein `ReadonlySet`, und 
 `tsc` lehnt die Änderung ab, und der Typecheck läuft in der CI. Ehrlich ist dabei der Satz: Diese
 Regel bewacht kein Test, sondern der Compiler – und das ist hier die stärkere Wache, weil sie nicht
 von einem zufälligen zweiten Rendern abhängt.
+
+### Antworten nach der ersten Messung – ADR-023
+
+**1. Getestet war das „Ob“, nicht das „Wann“.** Die Tests prüfen, dass eine Organisation über ihrer
+Grenze ein 429 mit `ORG_LIMIT` bekommt und dass dabei kein Modell aufgerufen wird. Das stimmte und
+stimmt weiter. Ob 50.000 Tokens viel oder wenig sind, ist aber keine Frage an den Code, sondern an
+die Wirklichkeit: Wie viele Tokens braucht eine Frage? Das weiß man erst nach echten Aufrufen. ADR-022
+hatte den Wert deshalb ausdrücklich als Schätzung markiert; der Fehler war nicht die Schätzung,
+sondern dass sie ohne Messung in Produktion ging. Jetzt: rund 6.000 Tokens je Frage, die Grenze reicht
+für etwa 80 Fragen im Monat.
+
+**2. Eine Wahrheit, keine Ausnahme.** Ein Wert, der nur in `.env.produktion` steht, ist im Code
+unsichtbar: Wer `env.schema.ts` liest, sieht 50.000 und plant damit, während der Server 500.000
+benutzt. Deshalb steht die neue Vorgabe im Code, mit der Messung als Kommentar daneben, und kommt mit
+dem normalen Deploy. Eine Ausnahme für das eigene Konto wäre Sonderlogik in Produktion, die kein
+anderer Nutzer hat – und die Messung hätte einen Zustand gemessen, den es sonst nicht gibt.
+
+**3. Weniger Schritte, nicht kürzere Fragen.** Eine Frage mit einem Schritt kostete 1.982
+Eingabe-Tokens, eine mit drei Schritten bis zu 7.608. Der Grund: Jeder Schritt schickt Prompt,
+Werkzeugbeschreibungen und den ganzen bisherigen Verlauf erneut. Hebel sind also: weniger Runden
+(etwa ein Werkzeug, das Suche und Vorschlag in einem Aufruf erlaubt), kürzere Werkzeugergebnisse
+(weniger Felder je Treffer) und Prompt-Caching für den Teil, der sich nie ändert. *(Nicht gebaut –
+Caching lohnt sich erst ab einer Mindestlänge des Prompts; ob unserer sie erreicht, wäre zu messen.)*

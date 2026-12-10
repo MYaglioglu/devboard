@@ -1230,3 +1230,68 @@ die erste Wahl.
 - **Zu beachten:** Kosten, Schritte und Dauer je Frage sind bis zur ersten Messung mit echtem Key
   **unbekannt**. Die Zahlen stehen danach in `21_LLM_INTEGRATION.md`, nicht hier – eine ADR wird
   nicht nachträglich umgeschrieben.
+
+---
+
+## ADR-023: Die Grenzen des Assistenten folgen der ersten Messung
+
+**Status:** Angenommen (10.12.2026) · **Ersetzt** die Werte der Tabelle in ADR-022, Entscheidung 6.
+Die Grenzen selbst, ihre Reihenfolge und ihre Begründung gelten weiter.
+
+### Kontext
+ADR-022 legte drei Grenzen fest, deren Werte **geschätzt** waren: 50.000 Tokens je Organisation und
+Monat, 3 Fragen je Demo-Organisation, 100 Fragen global im Monat. ADR-022 sagte selbst, dass Kosten
+und Schritte je Frage bis zur ersten Messung unbekannt sind.
+
+Am 10.12.2026 wurde der Assistent in Produktion eingeschaltet. Nach **neun Fragen** antwortete er
+einer normalen Organisation mit `ORG_LIMIT` – die Grenze für den ganzen Monat war erreicht.
+Gemessen in `ai_usage`, auf `claude-haiku-5-5`, alle neun mit Ergebnis `OK`:
+
+| | Wert |
+|---|---|
+| Fragen | 9 |
+| Eingabe-Tokens, Summe | 48.341 |
+| Ausgabe-Tokens, Summe | 5.353 |
+| Tokens je Frage, Mittel | 5.966 |
+| Teuerste Frage | 7.608 Eingabe, 1.352 Ausgabe, 3 Schritte |
+| Kosten, alle neun (0,10 $ / 0,50 $ je 1 Mio.) | 0,0075 $ |
+| Kosten je Frage, Mittel / teuerste | ≈ 0,08 Cent / ≈ 0,14 Cent |
+
+Die Console bei Anthropic zeigte für denselben Tag 0,01 $ – gerundet dieselbe Zahl.
+
+### Entscheidung
+
+| Grenze | ADR-022 | **ADR-023** | Reicht für | Ungünstigster Fall (0,14 Cent je Frage) |
+|---|---|---|---|---|
+| andere Organisation | 50.000 Tokens/Monat | **500.000 Tokens/Monat** | ~80 Fragen | ≈ 0,08 $ |
+| Demo-Organisation | 3 Fragen | **10 Fragen** | Lesen und Vorschlagen ausprobieren | ≈ 0,014 $ je Besucher |
+| global | 100 Fragen/Monat | **1.000 Fragen/Monat** | ~100 Demo-Besucher | **≈ 1,40 $ im Monat** |
+
+Geändert werden die **Vorgaben im Code** (`env.schema.ts`), nicht Werte auf dem Server. Eine
+Umgebungsvariable, die nur auf dem Server steht, wäre eine zweite Wahrheit, die beim nächsten Lesen
+des Codes niemand sieht.
+
+### Begründung
+- **Die alte Grenze war strenger als jede Kostenfrage.** 50.000 Tokens kosten rund 0,7 Cent. Eine
+  Grenze, die eine Organisation nach neun Fragen im Monat stoppt, schützt kein Geld, sie macht das
+  Feature unbenutzbar.
+- **Auch der ungünstigste Fall bleibt unter der eigentlichen Grenze.** Die harte Grenze ist das
+  Guthaben bei Anthropic (5 $, kein automatisches Aufladen). 1.000 Fragen zur teuersten gemessenen
+  Frage sind rund 1,40 $ – das Guthaben reicht auch bei voller Ausschöpfung mehr als drei Monate.
+- **10 Demo-Fragen statt 3**, weil ein Besucher mit drei Fragen gerade einmal Lesen ausprobieren
+  kann. Vorschlagen, Übernehmen, eine Rückfrage – dafür braucht es mehr.
+
+### Alternativen
+- **Ausnahme für das Konto des Betreibers.** Verworfen: Sonderlogik in Produktion, die kein Nutzer
+  hat, und eine Messung, die einen Zustand misst, den es sonst nicht gibt.
+- **Eine zweite Organisation, um weiterzufragen.** Verworfen: umgeht die eigene Grenze, statt sie zu
+  korrigieren, und verteilt die Messung auf zwei Mandanten.
+- **Die Werte nur in `.env.produktion` setzen.** Verworfen, siehe oben: zweite Wahrheit.
+
+### Konsequenzen
+- **Positiv:** Die Grenzen beruhen auf Zahlen. Die Tests lesen die Werte aus der Konfiguration statt
+  sie abzuschreiben; beim nächsten Wechsel bleibt kein Test auf einer alten Zahl stehen.
+- **Negativ:** Neun Fragen an einem Tag in einem Projekt sind eine kleine Stichprobe. Ein Projekt mit
+  vielen Aufgaben macht die Suchergebnisse länger und jede Frage teurer.
+- **Zu beachten:** Wird das Modell gewechselt (`AI_MODEL`), gelten die Preise nicht mehr – dann neu
+  messen, bevor die Grenzen bleiben.
