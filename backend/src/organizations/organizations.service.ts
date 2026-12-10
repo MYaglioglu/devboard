@@ -477,7 +477,7 @@ export class OrganizationsService {
       // erfolgreich. Genau dafuer gibt es 409.
       throw new ConflictException(
         'Die Organisation braucht mindestens einen OWNER. ' +
-          'Ernennen Sie zuerst einen anderen Eigentümer.',
+          'Ernenne zuerst einen anderen Eigentümer.',
       );
     }
   }

@@ -86,7 +86,7 @@ function Inhalt() {
       {projekte.isError && (
         <Hinweis>
           {projekte.error instanceof ApiFehler && projekte.error.status === 404
-            ? 'Diese Organisation existiert nicht oder Sie sind kein Mitglied.'
+            ? 'Diese Organisation existiert nicht oder du bist kein Mitglied.'
             : 'Die Projekte konnten nicht geladen werden.'}
         </Hinweis>
       )}

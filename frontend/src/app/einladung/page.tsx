@@ -87,7 +87,7 @@ function Inhalt() {
     return (
       <Karte titel="Einladung" untertitel="DevBoard">
         <Hinweis>
-          Dieser Link ist unvollständig. Bitten Sie um eine neue Einladung.
+          Dieser Link ist unvollständig. Bitte um eine neue Einladung.
         </Hinweis>
       </Karte>
     );
@@ -103,8 +103,8 @@ function Inhalt() {
     return (
       <Karte titel="Einladung" untertitel="DevBoard">
         <p className="text-sm text-zinc-500">
-          Sie wurden in eine Organisation eingeladen. Melden Sie sich an oder
-          legen Sie ein Konto an – danach geht es hier weiter.
+          Du wurdest in eine Organisation eingeladen. Melde dich an oder leg ein
+          Konto an – danach geht es hier weiter.
         </p>
         <div className="flex gap-3">
           <Link
@@ -124,7 +124,7 @@ function Inhalt() {
         </div>
         <p className="text-xs text-zinc-500">
           Wichtig: Die Einladung ist an eine bestimmte E-Mail-Adresse gebunden.
-          Melden Sie sich mit genau der Adresse an, an die sie geschickt wurde.
+          Melde dich mit genau der Adresse an, an die sie geschickt wurde.
         </p>
       </Karte>
     );
@@ -157,7 +157,7 @@ function Inhalt() {
       {fehler && <Hinweis>{fehler}</Hinweis>}
 
       <p className="text-sm text-zinc-500">
-        Mit dem Beitritt werden Sie Mitglied der Organisation und sehen deren
+        Mit dem Beitritt wirst du Mitglied der Organisation und siehst deren
         Projekte und Aufgaben.
       </p>
 
@@ -172,9 +172,9 @@ function Inhalt() {
       </div>
 
       <p className="text-xs text-zinc-500">
-        Sie sind als <strong>{nutzer.email}</strong> angemeldet. Wurde die
-        Einladung an eine andere Adresse geschickt, melden Sie sich zuerst mit
-        dieser an.
+        Du bist als <strong>{nutzer.email}</strong> angemeldet. Wurde die
+        Einladung an eine andere Adresse geschickt, melde dich zuerst mit dieser
+        an.
       </p>
     </Karte>
   );
