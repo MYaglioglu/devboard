@@ -231,6 +231,24 @@ Die Suite `test/assistent.e2e-spec.ts` stellt Modell und Uhr selbst: Ein umschal
 vorgegebene Dauer vor. Die Gesamtfrist von 45 Sekunden wird so in Millisekunden geprüft – und sicher
 statt wahrscheinlich.
 
+Board-Assistent, angelegte Vorschläge (10.12.2026, Frontend):
+
+| Entfernt | Vorhergesagt | Rot geworden |
+|---|---|---|
+| Seite: `setzeAngelegt` nach dem Anlegen abgeschaltet | 1: Seite, „markiert erst nach erfolgreichem Anlegen“ | **genau dieser** |
+| Dialog: `beimAngelegt` vor das Speichern verschoben | 1: Dialog, „meldet nichts, wenn das Anlegen scheitert“ | **genau dieser** |
+| Karte: `istAngelegt` immer `false` | 2: „mit Haken und ohne Knopf“, „nur der angelegte, nicht die Nachbarn“ | **genau diese 2** |
+| Seite: `new Set(alt).add(…)` → `alt.add(…)` (Zustand verändern statt ersetzen) | 1: Seite | **keiner – aber `tsc` lehnt ab** |
+
+Die zweite Zeile lief zuerst falsch: Die Probe hatte den Aufruf **verdoppelt** statt verschoben, und
+es wurden zwei Tests rot statt einer. Das sah nach mehr Schutz aus, war aber eine kaputte Probe – mit
+echtem Verschieben genau der eine vorhergesagte Test.
+
+Die letzte Zeile ist die lehrreiche. Der Test bleibt grün, weil der Dialog danach ohnehin schließt:
+Dieses zweite Rendern liest das veränderte Set und zeigt zufällig das Richtige. Bewacht wird die Regel
+„Zustand nie verändern, nur ersetzen“ hier also nicht vom Test, sondern vom **Typ**: Der Zustand ist als
+`ReadonlySet` deklariert, und auf dem gibt es kein `add`. Der Typecheck läuft in der CI über `next build`.
+
 ### Die Probe, die den Test überführt hat – nicht den Code
 
 Der Idempotenz-Test schickte in seiner ersten Fassung **fünf** Anfragen ohne `await` dazwischen. Er

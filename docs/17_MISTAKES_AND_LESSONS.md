@@ -1403,3 +1403,31 @@ Pipeline zufällig anfasste – nicht, was im Repository liegt.
   genau dieser eine Test rot – mit der Meldung der Hilfsfunktion.
 - Das Messskript setzt `organizationId` und wurde einmal gestartet: wieder 42 gegen 4 Abfragen,
   Ergebnisse identisch.
+
+## 2026-12-10 – Ein Vorschlag, der sich zweimal anlegen ließ
+
+**Was passiert ist.** Beim ersten Ausprobieren des Board-Assistenten in Produktion hat Murat einen
+Vorschlag übernommen und angelegt. Die Karte bot danach weiter „Übernehmen“ an, ein zweiter Klick
+legte dieselbe Aufgabe noch einmal an. Auf dem Board stand „Testaufgabe Datum“ zweimal.
+
+**Warum die Tests es nicht bemerkt haben.** Die Tests aus Scheibe 4b prüften jeden Schritt für sich:
+Die Karte reicht eine Vorlage nach oben, der Dialog öffnet vorausgefüllt, „Anlegen“ schickt den
+Aufruf. Alle grün, alle richtig. Was keiner prüfte, war der Zustand **danach** – und den gab es auch
+im Code nicht: Der Dialog meldete der Seite nur „geschlossen“, nie „angelegt“. Die Karte konnte von
+einem erfolgreichen Anlegen gar nichts wissen.
+
+**Das Learning.**
+
+> **Ein Ablauf ist erst getestet, wenn auch der Zustand nach dem letzten Schritt geprüft ist.**
+> Bei einer Aktion, die etwas Bleibendes erzeugt, gehört dazu die Frage: Was bietet die Oberfläche
+> danach noch an – und darf man es ein zweites Mal tun?
+
+Gefunden hat es kein Test, sondern ein Mensch, der das Produkt benutzt hat – zehn Minuten nach dem
+Einschalten. Das ist dieselbe Lehre wie aus Sprint 2 (*die Anwendung wird gestartet, nicht nur
+getestet*), nur eine Ebene höher: nicht starten, sondern **benutzen**.
+
+**Was sich geändert hat.** Der Dialog meldet ein erfolgreiches Anlegen über `beimAngelegt`, und nur
+dann. Die Karte zeigt „Angelegt ✓“ statt des Knopfes und bleibt stehen, damit der Antworttext
+darüber weiter zu den Karten passt. Acht neue Tests, darunter die beiden Gegenfälle: Abbrechen und ein
+gescheitertes Anlegen markieren nichts. Mutationsproben in `12_TESTING.md`.
+

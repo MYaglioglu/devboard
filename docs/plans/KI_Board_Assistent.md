@@ -308,6 +308,9 @@ Die zwei Regeln, auf die sich alles zurückführen lässt:
     neue Aufgabe landet wie im Kalender unter „Offen“.
   - **4b:** Fragen sind eine Mutation, keine Abfrage – sonst wiederholte TanStack Query bezahlte Fragen
     still.
+  - **Nach 4b, in Produktion gefunden (10.12.2026):** Eine Karte bot nach dem Anlegen weiter
+    „Übernehmen“ an, eine Aufgabe stand doppelt im Board. Jetzt zeigt sie „Angelegt ✓“ ohne Knopf; der
+    Dialog meldet dafür nur ein erfolgreiches Anlegen (`beimAngelegt`).
 
 ## Scheibe 5 – Doku und Betrieb
 

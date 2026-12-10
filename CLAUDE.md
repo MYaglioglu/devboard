@@ -116,7 +116,7 @@ neu laden.
 ## Stand
 
 **Sprint 0 bis 5 abgeschlossen, 6 und 7 teilweise, Sprint 8 läuft** (Stand 10.12.2026).
-**899 Tests** (312 Backend-Unit, 296 Backend-E2E, 291 Frontend; gezählt am 10.12.2026), CI grün,
+**907 Tests** (312 Backend-Unit, 296 Backend-E2E, 299 Frontend; gezählt am 10.12.2026), CI grün,
 `main` geschützt.
 
 - **Auth** vollständig: Registrierung, Login, Refresh-Rotation mit Wiederverwendungs-Erkennung,
@@ -146,8 +146,8 @@ neu laden.
 - **Board-Assistent** (ADR-022, Scheiben 1 bis 4): „Frag dein Board“ auf der Projektseite,
   selbstgeschriebene Agent-Schleife mit `aufgabenSuchen` (liest) und `aufgabeVorschlagen` (speichert
   **nicht** – Karte, „Übernehmen“, Anlegen-Dialog), Verbrauchszählung je Mandant in `ai_usage`.
-  **Ausgeschaltet, bis Murat den Key auf dem Server setzt** – Checkliste im Plan. Offen: Scheibe 5
-  (Messung mit echtem Key, `10_SECURITY.md`, Changelog).
+  **In Produktion eingeschaltet seit 10.12.2026.** Offen: Scheibe 5 (Messung mit echtem Key,
+  `10_SECURITY.md`, Changelog).
 - **Das Handbuch ist ein Lernbuch geworden**: zwei Bände aus denselben Quelldateien
   (`DevBoard-Lernbuch.pdf`, 272 Seiten, in Lernreihenfolge · `DevBoard-Referenz.pdf`, 291 Seiten,
   zum Nachschlagen). Neu darin `20_REACT.md` – Grundlagen, Syntax, zwölf typische Fehler, jedes
@@ -162,11 +162,10 @@ optimistisch mit Rollback. dnd-kit liegt vom Board bereits vor; die Frage danebe
 Board eine `version` braucht und der Kalender nicht. Danach K.5 (Wochenleiste über dem Feed) und
 K.6 (ADR zur Zeitzonen-Aufteilung).
 
-**Erinnerung an Murat, nicht vergessen:** Scheibe 3 und 4 des Board-Assistenten sind auf `main`
-(Stand 10.12.2026) – also jetzt und bis es erledigt ist ausführlich an die **Checkliste „den Assistenten einschalten“** in
-`docs/plans/KI_Board_Assistent.md` erinnern: Notbremse bei Anthropic (Guthaben klein, Auto-Reload
-aus, Ausgabenlimit), Key auf dem Server in `.env.produktion`, Backend mit `--force-recreate` neu
-anlegen, prüfen. Das macht Murat selbst – der Key läuft nie über Claude.
+**Der Board-Assistent ist in Produktion eingeschaltet** (10.12.2026, von Murat nach der Checkliste
+im Plan). Notbremse: 5 $ Guthaben, Auto-Reload aus. Der Key läuft nach rund 30 Tagen ab – dann in der
+Console einen neuen anlegen und Schritt 2 und 3 der Checkliste wiederholen. Der Key läuft nie über
+Claude.
 
 **Offen und nicht technisch:** LinkedIn ist seit Woche 2 unverändert. Das Projekt ist vorzeigbar,
 das Handbuch ist ein Buch – was fehlt, ist, daß jemand davon erfährt. Ebenfalls nur über die

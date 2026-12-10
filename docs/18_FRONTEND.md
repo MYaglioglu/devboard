@@ -341,6 +341,14 @@ darin:
   statt den Resolver je nach Herkunft zu tauschen.
 - **Ausgeblendet, solange nicht `aktiv: true`.** Auch während des Ladens und bei einem Fehler. Ohne
   Key sieht die Projektseite aus wie vor dem Assistenten.
+- **Ein angelegter Vorschlag bleibt stehen, mit „Angelegt ✓“ statt Knopf** (nachgebaut am 10.12.2026,
+  nachdem in Produktion eine Aufgabe doppelt angelegt wurde). Der Dialog meldet über `beimAngelegt`
+  **nur** ein erfolgreiches Anlegen – `beimSchliessen` läuft auch beim Abbrechen und nach einem Fehler
+  und kann das nicht unterscheiden. Die Seite merkt sich die angelegten Vorschläge als `Set` von
+  **Objekten**: Vorschläge haben keine ID, aber jede Antwort bringt neue Objekte mit, eine neue Frage
+  beginnt also ohne Rücksetz-Code von vorn. Mit dem Index wäre „Vorschlag 0“ der nächsten Antwort
+  fälschlich schon angelegt gewesen. Verschwinden lassen wäre einfacher gewesen, aber dann spräche der
+  Antworttext von drei Vorschlägen, während zwei zu sehen sind.
 
 Die Antwort des Modells wird als Text gerendert, nie als HTML: Sie hat Aufgabentitel gelesen, und die
 kann jedes Mitglied schreiben. React maskiert von selbst; ein Test hält fest, dass `<b>` als Zeichen
