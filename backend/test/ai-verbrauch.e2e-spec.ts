@@ -70,6 +70,32 @@ describe('Verbrauch des Board-Assistenten (e2e)', () => {
     return org.id;
   };
 
+  /**
+   * Viele Buchungen in EINER Anweisung. Seit ADR-023 liegt die globale
+   * Grenze bei 1.000 Fragen; tausend einzelne `create` in einer Schleife
+   * brauchten laenger als die 5 Sekunden, die Jest einem Test gibt. Den
+   * Timeout zu erhoehen haette den Test nur langsamer gemacht - geprueft wird
+   * ja die Zaehlung, nicht das Einfuegen.
+   */
+  const bucheViele = (
+    anzahl: number,
+    organizationId: string | null,
+    jetzt: Date,
+  ) =>
+    prisma.aiUsage.createMany({
+      data: Array.from({ length: anzahl }, () => ({
+        organizationId,
+        userId: null,
+        feature: 'BOARD_ASSISTANT' as const,
+        model: 'test-modell',
+        inputTokens: 100,
+        outputTokens: 20,
+        steps: 1,
+        outcome: AiUsageOutcome.OK,
+        createdAt: jetzt,
+      })),
+    });
+
   /** Bucht direkt - so wie der Service es nach einer Frage tut. */
   const buche = (
     organizationId: string | null,
@@ -274,11 +300,17 @@ describe('Verbrauch des Board-Assistenten (e2e)', () => {
 
       // Viele Demo-Organisationen mit je einer Frage - so sieht ein Bot aus,
       // der fuer jeden Versuch einen neuen Demo-Zugang holt.
-      const orgs = await Promise.all(
-        Array.from({ length: grenzen.global }, (_, i) =>
-          legeOrgAn(`bot-${i}`, true),
-        ),
-      );
+      // `createManyAndReturn`: eine Anweisung statt tausend - aus demselben
+      // Grund wie bei `bucheViele`.
+      const orgs = (
+        await prisma.organization.createManyAndReturn({
+          data: Array.from({ length: grenzen.global }, (_, i) => ({
+            name: orgName(`bot-${i}`),
+            isDemo: true,
+          })),
+          select: { id: true },
+        })
+      ).map((org) => org.id);
       await prisma.aiUsage.createMany({
         data: orgs.map((organizationId) => ({
           organizationId,
@@ -306,9 +338,8 @@ describe('Verbrauch des Board-Assistenten (e2e)', () => {
       const jetzt = eigenerMonat();
       const demo = await legeOrgAn('wird-geloescht', true);
 
-      for (let i = 0; i < grenzen.global; i += 1) {
-        await buche(i === 0 ? demo : null, jetzt);
-      }
+      await buche(demo, jetzt);
+      await bucheViele(grenzen.global - 1, null, jetzt);
 
       // So raeumt der Demo-Zugang auf (ADR-020). Mit Cascade verschwaende
       // die Buchung, der Monatszaehler saenke - und die globale Grenze waere
@@ -328,12 +359,8 @@ describe('Verbrauch des Board-Assistenten (e2e)', () => {
       const jetzt = eigenerMonat();
       const demo = await legeOrgAn('reihenfolge', true);
 
-      for (let i = 0; i < grenzen.demo; i += 1) {
-        await buche(demo, jetzt);
-      }
-      for (let i = grenzen.demo; i < grenzen.global; i += 1) {
-        await buche(null, jetzt);
-      }
+      await bucheViele(grenzen.demo, demo, jetzt);
+      await bucheViele(grenzen.global - grenzen.demo, null, jetzt);
 
       // Beide Grenzen sind erreicht. Gemeldet wird die globale - sie ist
       // die Auskunft, die fuer ALLE gilt.

@@ -1,4 +1,5 @@
 import { INestApplication, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { randomInt, randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -11,6 +12,7 @@ import {
 import { LLM_CLIENT, type LlmClient } from './../src/ai/llm-client';
 import { LlmFehler } from './../src/ai/llm-fehler';
 import { AppModule } from './../src/app.module';
+import type { Env } from './../src/config/env.schema';
 import { ASSISTENT_UHR } from './../src/assistant/board-assistant.service';
 import { aufgabenSuchen } from './../src/assistant/werkzeuge/aufgaben-suchen';
 import { PrismaService } from './../src/prisma/prisma.service';
@@ -70,6 +72,10 @@ interface SuchErgebnis {
 describe('Board-Assistent (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
+  // Aus der Konfiguration gelesen, nicht abgeschrieben: Die Werte haben sich
+  // nach der ersten Messung schon einmal geaendert (ADR-023), und ein Test,
+  // der die alte Zahl kennt, prueft danach die falsche Grenze.
+  let grenzen: { global: number; demo: number; tokens: number };
 
   const lauf = `${Date.now()}-${randomUUID().slice(0, 8)}`;
   const email = (kennung: string) => `e2e-ki-${kennung}-${lauf}@example.com`;
@@ -246,6 +252,12 @@ describe('Board-Assistent (e2e)', () => {
     app = modul.createNestApplication();
     await app.init();
     prisma = app.get(PrismaService);
+    const config = app.get<ConfigService<Env, true>>(ConfigService);
+    grenzen = {
+      global: config.get('AI_MONTHLY_QUESTION_LIMIT_GLOBAL', { infer: true }),
+      demo: config.get('AI_DEMO_QUESTION_LIMIT', { infer: true }),
+      tokens: config.get('AI_MONTHLY_TOKEN_LIMIT_PER_ORG', { infer: true }),
+    };
 
     tokenA = await meldeAn('anna', 'Anna Admin');
     tokenB = await meldeAn('bert', 'Bert Fremd');
@@ -610,20 +622,20 @@ describe('Board-Assistent (e2e)', () => {
   });
 
   describe('Verbrauchsgrenzen (Scheibe 2) - kein Modellaufruf', () => {
-    it('Demo-Organisation nach drei Fragen', async () => {
+    it('Demo-Organisation nach ihren Fragen', async () => {
       const org = await legeOrgAn(tokenA, 'demo');
       const projektDemo = await legeProjektAn(tokenA, org);
       await prisma.organization.update({
         where: { id: org },
         data: { isDemo: true },
       });
-      for (let i = 0; i < 3; i += 1) {
+      for (let i = 0; i < grenzen.demo; i += 1) {
         drehbuch(antwortet(`Antwort ${i}`));
         await frage('Frage', { org, projectId: projektDemo }).expect(200);
       }
       drehbuch(antwortet('darf nie kommen'));
 
-      const antwort = await frage('Vierte Frage', {
+      const antwort = await frage('Eine Frage zu viel', {
         org,
         projectId: projektDemo,
       }).expect(429);
@@ -632,7 +644,7 @@ describe('Board-Assistent (e2e)', () => {
       expect(modell.aufrufe).toHaveLength(0);
       expect(
         await prisma.aiUsage.count({ where: { organizationId: org } }),
-      ).toBe(3);
+      ).toBe(grenzen.demo);
 
       const status = await request(app.getHttpServer())
         .get(`/organizations/${org}/projects/${projektDemo}/assistant/status`)
@@ -640,7 +652,7 @@ describe('Board-Assistent (e2e)', () => {
         .expect(200);
       expect(status.body).toEqual({
         aktiv: true,
-        demo: { verbleibend: 0, gesamt: 3 },
+        demo: { verbleibend: 0, gesamt: grenzen.demo },
       });
     });
 
@@ -652,7 +664,7 @@ describe('Board-Assistent (e2e)', () => {
           organizationId: org,
           feature: 'BOARD_ASSISTANT',
           model: 'test',
-          inputTokens: 50_000,
+          inputTokens: grenzen.tokens,
           outputTokens: 0,
           steps: 1,
           outcome: 'OK',
@@ -674,7 +686,7 @@ describe('Board-Assistent (e2e)', () => {
       // Ein eigener Monat, voll mit Buchungen geloeschter Organisationen.
       jetztMs = imMonat(6);
       await prisma.aiUsage.createMany({
-        data: Array.from({ length: 100 }, () => ({
+        data: Array.from({ length: grenzen.global }, () => ({
           feature: 'BOARD_ASSISTANT' as const,
           model: 'test',
           inputTokens: 1,

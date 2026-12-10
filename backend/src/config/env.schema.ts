@@ -123,17 +123,22 @@ export const envSchema = z.object({
   // Konfigurierbar, damit ein Wechsel ein Messversuch ist, kein Umbau.
   AI_MODEL: z.string().min(1).default('claude-haiku-5-5'),
 
-  // Die drei Grenzen aus ADR-022, Entscheidung 6. Werte als Zahl Fragen bzw.
-  // Tokens. Wirksam werden sie in Scheibe 2.
+  // Die drei Grenzen aus ADR-022, Entscheidung 6 - die WERTE seit ADR-023
+  // aus der ersten Messung in Produktion (10.12.2026: im Schnitt 5.966 Tokens
+  // und rund 0,08 Cent je Frage). Die alten Vorgaben waren geschaetzt; 50.000
+  // Tokens reichten einer Organisation fuer neun Fragen im Monat.
   //
   // Tokens je Organisation und Monat - fuer Organisationen ohne Demo-Kennzeichen.
   AI_MONTHLY_TOKEN_LIMIT_PER_ORG: z.coerce
     .number()
     .int()
     .positive()
-    .default(50_000),
+    // ~80 Fragen im Monat bei gemessenen ~6.000 Tokens je Frage.
+    .default(500_000),
   // Fragen je Demo-Organisation, insgesamt. Danach steht der Demo-Hinweis da.
-  AI_DEMO_QUESTION_LIMIT: z.coerce.number().int().positive().default(3),
+  // 10 statt 3: genug, um Lesen UND Vorschlagen auszuprobieren. Kostet einen
+  // Besucher hoechstens rund 1,4 Cent (teuerste gemessene Frage: 0,14 Cent).
+  AI_DEMO_QUESTION_LIMIT: z.coerce.number().int().positive().default(10),
   // Fragen pro Monat ueber ALLE Organisationen. Noetig, weil der Demo-Zugang
   // je Besucher eine neue Organisation anlegt (ADR-020): Eine Grenze pro
   // Mandant schuetzt die Mandanten voreinander, nicht DICH vor allen zusammen.
@@ -141,7 +146,9 @@ export const envSchema = z.object({
     .number()
     .int()
     .positive()
-    .default(100),
+    // Unguenstigster Fall: 1.000 x 0,14 Cent = rund 1,40 $ im Monat - unter dem
+    // Guthaben, das die eigentliche Grenze ist.
+    .default(1_000),
 
   // Die Bremsen der Agent-Schleife (ADR-022, Entscheidung 4).
   //

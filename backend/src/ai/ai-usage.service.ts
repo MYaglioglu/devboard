@@ -148,7 +148,7 @@ export class AiUsageService {
     if (organisation.isDemo) {
       // Demo zaehlt FRAGEN und INSGESAMT, nicht je Monat: Eine
       // Demo-Organisation lebt ohnehin nur Stunden (ADR-020), und ein
-      // Besucher versteht "3 Fragen", aber keine Tokens.
+      // Besucher versteht "10 Fragen", aber keine Tokens.
       const bisher = await this.prisma.aiUsage.count({
         where: { organizationId },
       });
@@ -166,7 +166,7 @@ export class AiUsageService {
     //
     // Zusammengezaehlt, obwohl Ausgabe-Tokens beim Anbieter das Fuenffache
     // kosten: Die Grenze soll fuer den Mandanten nachvollziehbar sein
-    // ("50.000 Tokens"), nicht die Preisliste nachbilden. Wer Geld
+    // ("500.000 Tokens"), nicht die Preisliste nachbilden. Wer Geld
     // abrechnen will, rechnet aus denselben Zeilen - beide Summen sind
     // getrennt gespeichert.
     const summe = await this.prisma.aiUsage.aggregate({
@@ -206,7 +206,7 @@ export class AiUsageService {
   }
 
   /**
-   * Fuer die Anzeige "noch 2 von 3 Fragen". `null` bei normalen
+   * Fuer die Anzeige "noch 2 von 10 Fragen". `null` bei normalen
    * Organisationen - deren Token-Grenze wird bewusst nicht angezeigt, weil
    * ein Besucher mit Tokens nichts anfangen kann.
    */

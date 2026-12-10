@@ -165,14 +165,14 @@ describe('validateEnv', () => {
       ).toBe('sk-ant-test');
     });
 
-    it('setzt die Vorgaben aus ADR-022', () => {
+    it('setzt die Vorgaben aus ADR-022 mit den Werten aus ADR-023', () => {
       const env = validateEnv(gueltig);
 
       expect(env).toMatchObject({
         AI_MODEL: 'claude-haiku-5-5',
-        AI_MONTHLY_TOKEN_LIMIT_PER_ORG: 50_000,
-        AI_DEMO_QUESTION_LIMIT: 3,
-        AI_MONTHLY_QUESTION_LIMIT_GLOBAL: 100,
+        AI_MONTHLY_TOKEN_LIMIT_PER_ORG: 500_000,
+        AI_DEMO_QUESTION_LIMIT: 10,
+        AI_MONTHLY_QUESTION_LIMIT_GLOBAL: 1_000,
         AI_MAX_STEPS: 5,
         AI_TIMEOUT_MS: 15_000,
         AI_DEADLINE_MS: 45_000,
