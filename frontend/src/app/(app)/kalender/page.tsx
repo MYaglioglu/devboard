@@ -181,7 +181,7 @@ export default function KalenderSeite() {
       {!orgsLaden && !aktive && (
         <section className="rounded-xl border border-dashed border-rand p-8 text-center">
           <p className="text-sm text-leise">
-            Sie gehören noch zu keiner Organisation.
+            Du gehörst noch zu keiner Organisation.
           </p>
           <Link
             href="/organizations"
@@ -259,8 +259,8 @@ export default function KalenderSeite() {
           */}
           {!isPending && termine?.length === 0 && (
             <p className="text-center text-sm text-still">
-              Keine Termine in diesem Zeitraum. Klicken Sie auf einen Tag, um
-              eine Aufgabe mit Fälligkeitsdatum anzulegen.
+              Keine Termine in diesem Zeitraum. Klick auf einen Tag, um eine
+              Aufgabe mit Fälligkeitsdatum anzulegen.
             </p>
           )}
         </>

@@ -55,7 +55,7 @@ export default function DashboardSeite() {
       {!isPending && !isError && !aktive ? (
         <section className="rounded-xl border border-dashed border-rand p-8 text-center">
           <p className="text-sm text-leise">
-            Sie gehören noch zu keiner Organisation.
+            Du gehörst noch zu keiner Organisation.
           </p>
           <Link
             href="/organizations"

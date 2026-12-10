@@ -87,7 +87,7 @@ export class InvitationsService {
     // ankommen, hat der @Rollen()-Decorator sichergestellt; diese Feinheit
     // haengt an der ZIELROLLE und gehoert deshalb in den Service.
     if (einladenderRolle === Role.ADMIN && daten.role !== Role.MEMBER) {
-      throw new ForbiddenException('Als ADMIN können Sie nur MEMBER einladen');
+      throw new ForbiddenException('Als ADMIN kannst du nur MEMBER einladen');
     }
 
     const rohToken = randomBytes(32).toString('base64url');
@@ -245,7 +245,7 @@ export class InvitationsService {
       // ihm ist mit "ungueltig" nicht geholfen, er soll um eine neue bitten.
       // Verraten wird dabei nichts, was er nicht schon weiss.
       throw new BadRequestException(
-        'Diese Einladung ist abgelaufen. Bitten Sie um eine neue.',
+        'Diese Einladung ist abgelaufen. Bitte um eine neue.',
       );
     }
 
@@ -276,7 +276,7 @@ export class InvitationsService {
         // die bestehende Rolle wird nicht ueberschrieben. Sonst koennte ein
         // ADMIN einen OWNER als MEMBER einladen und ihn damit herabstufen.
         throw new ConflictException(
-          'Sie sind bereits Mitglied dieser Organisation',
+          'Du bist bereits Mitglied dieser Organisation',
         );
       }
 

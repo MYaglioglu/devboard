@@ -67,7 +67,7 @@ function Inhalt() {
       <Rahmen>
         <Hinweis>
           {nichtGefunden
-            ? 'Diese Organisation existiert nicht oder Sie sind kein Mitglied.'
+            ? 'Diese Organisation existiert nicht oder du bist kein Mitglied.'
             : 'Die Organisation konnte nicht geladen werden.'}
         </Hinweis>
         <p className="mt-4 text-sm">
@@ -97,7 +97,7 @@ function Inhalt() {
           eigeneRolle={organisation.data.role}
         />
         <p className="mt-1 text-sm text-zinc-500">
-          Ihre Rolle: {ROLLEN_TEXT[organisation.data.role]}
+          Deine Rolle: {ROLLEN_TEXT[organisation.data.role]}
         </p>
         <Link
           href={`/organizations/${orgId}/projects`}
@@ -360,7 +360,7 @@ function MitgliedZeile({
           <p className="font-medium">
             {mitglied.name ?? mitglied.email}
             {istManSelbst && (
-              <span className="ml-2 text-xs text-zinc-500">(Sie)</span>
+              <span className="ml-2 text-xs text-zinc-500">(du)</span>
             )}
           </p>
           <p className="text-xs text-zinc-500">{mitglied.email}</p>

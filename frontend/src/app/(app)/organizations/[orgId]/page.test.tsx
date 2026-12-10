@@ -192,7 +192,7 @@ describe('Organisationsdetailseite', () => {
     render(<OrganisationSeite />);
 
     expect(
-      screen.getByText(/existiert nicht oder Sie sind kein Mitglied/i),
+      screen.getByText(/existiert nicht oder du bist kein Mitglied/i),
     ).toBeInTheDocument();
   });
 
@@ -226,7 +226,7 @@ describe('Organisationsdetailseite', () => {
     render(<OrganisationSeite />);
 
     expect(screen.getByText('Acme GmbH')).toBeInTheDocument();
-    expect(screen.getByText('Ihre Rolle: Eigentümer')).toBeInTheDocument();
+    expect(screen.getByText('Deine Rolle: Eigentümer')).toBeInTheDocument();
     expect(screen.getByText('kollege@example.com')).toBeInTheDocument();
   });
 

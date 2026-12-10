@@ -98,8 +98,8 @@ function Leerzustand() {
         Noch keine Organisation
       </p>
       <p className="mt-1">
-        Legen Sie eine an – Sie werden automatisch ihr Eigentümer. Oder warten
-        Sie auf eine Einladung von Kolleginnen und Kollegen.
+        Leg eine an – du wirst automatisch ihr Eigentümer. Oder warte auf eine
+        Einladung von Kolleginnen und Kollegen.
       </p>
     </section>
   );
@@ -236,8 +236,8 @@ function AnlegenFormular() {
       </form>
 
       <p className="mt-4 text-xs text-zinc-500">
-        Sie werden automatisch Eigentümer. Diese Rolle ist die einzige, die
-        Rollen vergeben und die Organisation löschen darf.
+        Du wirst automatisch Eigentümer. Diese Rolle ist die einzige, die Rollen
+        vergeben und die Organisation löschen darf.
       </p>
     </section>
   );

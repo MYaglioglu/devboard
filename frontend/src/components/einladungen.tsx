@@ -179,8 +179,8 @@ function FrischerToken({
         Einladung für {einladung.email} erstellt
       </p>
       <p className="mt-1 text-xs text-emerald-800 dark:text-emerald-300">
-        Kopieren Sie diesen Link jetzt und schicken Sie ihn der eingeladenen
-        Person. <strong>Er wird nur dieses eine Mal angezeigt.</strong>
+        Kopier diesen Link jetzt und schick ihn der eingeladenen Person.{' '}
+        <strong>Er wird nur dieses eine Mal angezeigt.</strong>
       </p>
 
       <code

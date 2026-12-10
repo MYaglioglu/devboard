@@ -133,7 +133,7 @@ describe('Projektliste', () => {
 
     expect(
       screen.getByText(
-        'Diese Organisation existiert nicht oder Sie sind kein Mitglied.',
+        'Diese Organisation existiert nicht oder du bist kein Mitglied.',
       ),
     ).toBeInTheDocument();
   });
