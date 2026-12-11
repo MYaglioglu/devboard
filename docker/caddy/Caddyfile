@@ -41,3 +41,10 @@
 	# IP koennte sich bei jedem Neustart aendern.
 	reverse_proxy backend:3000
 }
+
+# Weitere Seiten anderer Projekte auf demselben Server, z. B. der Betriebssoftware
+# Riss und Wisch. Jedes Projekt legt seine eigene *.caddy-Datei in den Ordner
+# ~/caddy-weitere und laedt Caddy neu (`caddy reload`, ohne Unterbrechung).
+# So bleiben beide Projekte getrennt deploybar, und Caddy behaelt als einziger
+# die Ports 80/443. Ist der Ordner leer, passiert nichts.
+import /etc/caddy/weitere/*.caddy

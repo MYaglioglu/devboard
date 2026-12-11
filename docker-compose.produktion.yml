@@ -105,6 +105,10 @@ services:
 
       - caddy-config:/config
 
+      # Seiten anderer Projekte auf diesem Server (siehe Ende des Caddyfile).
+      # :ro - Caddy liest nur; geschrieben wird von aussen, vom jeweiligen Projekt.
+      - ../caddy-weitere:/etc/caddy/weitere:ro
+
     # Caddy liest {$API_DOMAIN} und {$ACME_EMAIL} zur Laufzeit aus der
     # Umgebung. Bewusst ueber env_file und NICHT ueber ${...} in dieser Datei:
     # Compose wuerde ${...} aus einer Datei namens `.env` ersetzen, nicht aus
@@ -122,6 +126,9 @@ services:
 
     networks:
       - intern
+      # Gemeinsames Netz mit den Frontends anderer Projekte, die Caddy
+      # ausliefert. Das Backend von DevBoard haengt NICHT darin.
+      - proxy
 
 volumes:
   caddy-data:
@@ -132,3 +139,9 @@ networks:
   # Backend erreichen. Container anderer Compose-Projekte auf demselben Server
   # koennen es nicht - das wird relevant, sobald in 6.3 Staging danebensteht.
   intern:
+
+  # Von aussen angelegt (`docker network create proxy`), weil es mehreren
+  # Compose-Projekten gehoert. Compose bricht ab, wenn es fehlt, statt still
+  # ein eigenes anzulegen.
+  proxy:
+    external: true
