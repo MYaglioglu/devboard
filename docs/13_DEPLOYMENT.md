@@ -205,6 +205,21 @@ in `11_DEVOPS.md`.
 
 ---
 
+### Caddy teilt sich den Server mit einem zweiten Projekt
+
+Seit dem 11.12.2026 laufen auf demselben Server auch Demo und Produktion der Betriebssoftware Riss und Wisch.
+Caddy bleibt der einzige Dienst auf den Ports 80/443 und bindet am Ende des Caddyfile
+`import /etc/caddy/weitere/*.caddy` ein. Dazu gibt es zwei Ergänzungen im Compose:
+
+- Der Ordner `~/caddy-weitere` ist schreibgeschützt eingebunden. Jedes Projekt legt dort seine eigene
+  `*.caddy`-Datei ab und lädt Caddy per `caddy reload` neu, ohne Unterbrechung.
+- Caddy hängt zusätzlich im externen Netz `proxy`, in dem die Frontends des anderen Projekts unter
+  eindeutigen Namen erreichbar sind. Das DevBoard-Backend hängt nicht darin, bleibt also nur über das
+  interne Netz erreichbar.
+
+Ist der Ordner leer, meldet Caddy eine Warnung und läuft unverändert weiter. Das Netz `proxy` muss vor dem
+Start existieren (`docker network create proxy`), sonst bricht Compose ab.
+
 ## Offen: was ab 6.2 gebraucht wird
 
 Beides muss von Hand angelegt werden und blockiert 6.2:
