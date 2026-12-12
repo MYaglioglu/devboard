@@ -494,6 +494,10 @@ LERNPFAD = [
     # hinter 09_API, weil er dessen Muster (Guards, Pipes, Statuscodes)
     # voraussetzt, und vor dem Frontend, weil er kein Frontend-Thema ist.
     "21_LLM_INTEGRATION.md",
+    # Die Vertiefung zu L12 direkt dahinter: Sie setzt Kapitel 21 voraus und
+    # ist ein Lernkapitel ohne gebauten Code - deshalb nicht in die Mitte des
+    # Frontend-Teils, sondern an das Ende des Backend-Teils.
+    "22_RAG.md",
 
     # Frontend - REACT VOR FRONTEND, und das ist der Grund, warum diese Liste
     # ueberhaupt existiert. 18_FRONTEND beginnt bei Next.js und setzt JSX,
@@ -574,6 +578,9 @@ UEBERGAENGE = {
         "Ein Endpoint fehlt noch: der, der selbst nach aussen spricht - an ein"
         " Sprachmodell, dem man nicht trauen darf.",
     "21_LLM_INTEGRATION.md":
+        "Eine Frage aus L12 bleibt offen: wie man nach Bedeutung sucht, wenn die"
+        " Daten Dokumente sind. Das naechste Kapitel vertieft sie - ohne Code.",
+    "22_RAG.md":
         "Damit ist das Backend vollstaendig. Die Gegenseite beginnt bei React -"
         " dem, was das Frontend-Kapitel voraussetzt.",
     "20_REACT.md":
