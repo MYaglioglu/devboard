@@ -887,6 +887,9 @@ Die Fallen, nach denen man gefragt wird:
 **Ehrlich bleiben:** DevBoard schlägt nach, mit Stichworten. Vektorsuche ist **nicht** gebaut – sie ist
 der nächste Schritt, sobald Dokumente dazukämen, und im ADR als verworfene Alternative begründet.
 
+**Vertiefung:** `22_RAG.md` – Embeddings, Chunking, hybride Suche, Evaluation, RAG beim Kunden und
+eine Skizze, wie es in DevBoard aussähe. Ein Lernkapitel, nicht gebaut.
+
 
 ### In deinen Worten
 
