@@ -2,6 +2,11 @@ import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/prisma.service';
 
+export interface LivenessStatus {
+  status: 'ok';
+  uptimeSeconds: number;
+}
+
 export interface HealthStatus {
   status: 'ok' | 'degraded';
   uptimeSeconds: number;
@@ -20,12 +25,21 @@ export interface HealthStatus {
  *   wenn die Datenbank weg ist. Solange nur Readiness rot ist, nimmt ein
  *   Loadbalancer die Instanz aus dem Verkehr, statt sie neu zu starten.
  *
- * Dieser Endpoint deckt beides ab: Antwortet er, lebt der Prozess.
- * `checks.database` sagt zusaetzlich, ob er auch arbeitsfaehig ist.
+ * `live()` beantwortet nur die erste Frage, `check()` auch die zweite.
  */
 @Injectable()
 export class HealthService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Fragt die Datenbank bewusst NICHT. Docker ruft das alle 30 Sekunden auf,
+   * und jede Abfrage haelt die Datenbank bei Neon wach: Sie legt sich nur
+   * schlafen, wenn minutenlang nichts kommt, und jede wache Stunde zaehlt
+   * gegen das Kontingent.
+   */
+  live(): LivenessStatus {
+    return { status: 'ok', uptimeSeconds: Math.round(process.uptime()) };
+  }
 
   async check(): Promise<HealthStatus> {
     const databaseUp = await this.prisma.isReachable();

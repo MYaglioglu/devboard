@@ -214,7 +214,8 @@ Herunterfahren bleiben sie belegt.
 **Readiness** – „Kann er Anfragen bedienen?" Bei rot hilft ein Neustart **nicht**, wenn eine
 Abhängigkeit fehlt – die Instanz gehört aus dem Verkehr genommen.
 
-**Health-Check** – Endpoint, der beides beantwortet. Wird von Maschinen über den **Statuscode**
+**Health-Check** – Endpoint, der eine der beiden Fragen beantwortet: `/health/live` nur Liveness,
+`/health` auch die Datenbank. Wird von Maschinen über den **Statuscode**
 gelesen, nicht über den Body.
 
 **Unit-Test** – Prüft eine Klasse isoliert, alle Abhängigkeiten ersetzt. Millisekunden.

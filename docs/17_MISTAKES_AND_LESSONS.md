@@ -1537,3 +1537,24 @@ Texte duzen“ steht neben der Umlaut-Regel in der Arbeitsanweisung.
 > **Eine Begründung ist auch eine Behauptung.** „So wie überall“ lässt sich mit einer Suche prüfen –
 > und eine Suche kostet weniger als der Satz, der sie ersetzt. Dieselbe Lehre wie bei der Messung in
 > K.1: Je selbstverständlicher ein Satz klingt, desto seltener wird er nachgesehen.
+
+## 2026-12-24 – Ein Health-Check, der die Datenbank nie schlafen ließ
+
+**Was passiert ist.** Seit dem 17.12.2026, 20:12 UTC, wies Neon jede Abfrage ab: „exceeded the quota“.
+`/health` antwortete eine Woche lang mit `503`, der Container stand auf `unhealthy`. Aufgefallen ist es
+erst am 24.12., zufällig, bei Arbeiten für ein anderes Projekt auf demselben Server.
+
+**Die wahrscheinliche Ursache.** Der `HEALTHCHECK` im Image rief alle 30 Sekunden `/health` auf, und der
+schickt jedes Mal ein `SELECT 1`. Neon legt die Datenbank nur schlafen, wenn minutenlang nichts kommt.
+So lief sie rund um die Uhr. Das passt zum Zeitpunkt des Ausfalls, ist aber nicht an den
+Verbrauchszahlen von Neon nachgeprüft.
+
+**Was sich geändert hat.** Docker fragt jetzt `/health/live`, ohne Datenbank. Ein Test sichert ab, dass
+dieser Endpoint die Datenbank nicht anfasst. Weiter offen: Niemand wird benachrichtigt, wenn `/health`
+rot ist. Eine Überwachung von außen darf nicht im Minutentakt `/health` abfragen, sonst entsteht
+dasselbe Problem neu.
+
+**Das Learning.**
+
+> **Ein Check, den niemand liest, kostet nur.** Der Container wusste eine Woche lang, dass etwas nicht
+> stimmt, und hat es niemandem gesagt – aber jede seiner Fragen hielt die Datenbank wach.

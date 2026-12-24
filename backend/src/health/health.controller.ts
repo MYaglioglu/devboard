@@ -2,7 +2,7 @@ import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 
 import { Oeffentlich } from '../auth/decorators/public.decorator';
 import { HealthService } from './health.service';
-import type { HealthStatus } from './health.service';
+import type { HealthStatus, LivenessStatus } from './health.service';
 
 /**
  * Duenner Controller: nimmt HTTP entgegen, gibt weiter, antwortet.
@@ -12,8 +12,16 @@ import type { HealthStatus } from './health.service';
 export class HealthController {
   constructor(private readonly healthService: HealthService) {}
 
-  // Muss ohne Anmeldung erreichbar sein: Loadbalancer und Docker fragen
-  // diesen Endpoint ab und haben keine Zugangsdaten.
+  // Fuer den HEALTHCHECK im Image: laeuft der Prozess? Ohne Datenbank, siehe
+  // HealthService.live(). Ohne Anmeldung, weil Docker keine Zugangsdaten hat.
+  @Oeffentlich()
+  @Get('live')
+  live(): LivenessStatus {
+    return this.healthService.live();
+  }
+
+  // Muss ohne Anmeldung erreichbar sein: Der Nachweis nach dem Deploy (ci.yml)
+  // fragt diesen Endpoint von aussen ab und hat keine Zugangsdaten.
   @Oeffentlich()
   @Get()
   async check(): Promise<HealthStatus> {

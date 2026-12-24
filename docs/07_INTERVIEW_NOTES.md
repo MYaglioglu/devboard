@@ -3372,17 +3372,19 @@ sie eine Entscheidung ist und kein Zufall.
 
 ### 184. Was genau beweist bei Ihnen der Container-Status `healthy`?
 
-Vier Dinge auf einmal, und deshalb ist es mein Abnahmekriterium statt eines `docker ps`.
+Drei Dinge auf einmal – und eines ausdrücklich nicht: dass die Datenbank antwortet.
 
-Der `HEALTHCHECK` im Image ruft `/health` auf. Der Endpoint fragt die Datenbank mit `SELECT 1` und
-antwortet mit `503`, wenn sie fehlt – ein Health-Check, der immer `200` liefert, wäre wertlos.
-Steht also `healthy`, dann gilt:
+Der `HEALTHCHECK` im Image ruft `/health/live` auf. Steht also `healthy`, dann gilt:
 
 1. Der Prozess läuft – und zwar das gebaute Artefakt, nicht der Quelltext.
 2. NestJS ist vollständig hochgefahren, der Modulgraph steht.
-3. Die Datenbank ist erreichbar und antwortet tatsächlich, nicht nur „Verbindung besteht".
-4. Die Konfiguration ist vollständig – die Prüfung der Umgebungsvariablen hätte den Start sonst
+3. Die Konfiguration ist vollständig – die Prüfung der Umgebungsvariablen hätte den Start sonst
    verweigert.
+
+Bis zum 24.12.2026 fragte der Check alle 30 Sekunden auch die Datenbank. Das klang gründlicher, hatte
+aber einen Preis: Die Datenbank bei Neon legt sich nur schlafen, wenn nichts kommt. Außerdem hilft ein
+Neustart des Containers nicht, wenn die Datenbank weg ist. Die Datenbank prüft jetzt der Deploy, einmal
+und von außen, über `/health`.
 
 `running` hätte nichts davon gesagt. Das ist dieselbe Unterscheidung wie bei einem grünen Build, der
 beweist, dass der Compiler zufrieden war – aber nicht, dass das Ergebnis startet. Genau daran bin

@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 
 import { AppModule } from './../src/app.module';
+import { PrismaService } from './../src/prisma/prisma.service';
 
 interface HealthResponse {
   status: string;
@@ -41,6 +42,19 @@ describe('Health (e2e)', () => {
     expect(body.checks.database).toBe('up');
     expect(typeof body.uptimeSeconds).toBe('number');
     expect(new Date(body.timestamp).toISOString()).toBe(body.timestamp);
+  });
+
+  it('GET /health/live liefert 200 auch ohne Datenbank, ohne Anmeldung', async () => {
+    const isReachable = jest
+      .spyOn(app.get(PrismaService), 'isReachable')
+      .mockResolvedValue(false);
+
+    // Gegenprobe: Die Attrappe wirkt, /health meldet den Ausfall.
+    await request(app.getHttpServer()).get('/health').expect(503);
+    isReachable.mockClear();
+
+    await request(app.getHttpServer()).get('/health/live').expect(200);
+    expect(isReachable).not.toHaveBeenCalled();
   });
 
   it('GET / existiert nicht', () => {

@@ -24,6 +24,15 @@ describe('HealthService', () => {
     service = module.get(HealthService);
   });
 
+  describe('live', () => {
+    it('meldet ok, ohne die Datenbank zu fragen', () => {
+      expect(service.live().status).toBe('ok');
+      // Der eigentliche Zweck: Eine Abfrage alle 30 Sekunden wuerde die
+      // Datenbank rund um die Uhr wach halten.
+      expect(isReachable).not.toHaveBeenCalled();
+    });
+  });
+
   describe('wenn die Datenbank erreichbar ist', () => {
     beforeEach(() => isReachable.mockResolvedValue(true));
 

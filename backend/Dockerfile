@@ -209,9 +209,11 @@ USER node
 # raten muss.
 EXPOSE 3000
 
-# Der Container sagt selbst, ob er gesund ist. Der Endpoint prueft die
-# Datenbank mit `SELECT 1` und antwortet 503, wenn sie fehlt - ein
-# Health-Check, der nur "Prozess laeuft" meldet, waere wertlos.
+# Der Container sagt selbst, ob er lebt. Bewusst `/health/live` und nicht
+# `/health`: Letzterer prueft die Datenbank mit `SELECT 1`. Alle 30 Sekunden
+# aufgerufen, haelt das die Datenbank bei Neon rund um die Uhr wach und
+# verbraucht das Kontingent. Ob die Datenbank antwortet, prueft der Deploy
+# einmal von aussen ueber `/health` (siehe ci.yml).
 #
 # `node -e` statt `curl`, weil Alpine kein curl mitbringt und wir es fuer eine
 # Zeile nicht nachinstallieren. Node ist ohnehin da.
@@ -220,7 +222,7 @@ EXPOSE 3000
 # sich mit der Datenbank. Ohne diese Schonfrist gilt der Container waehrend des
 # normalen Starts als krank.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 # Exec-Form (JSON-Array), nicht Shell-Form.
 #
