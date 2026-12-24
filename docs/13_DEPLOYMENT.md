@@ -112,8 +112,10 @@ andere Version ziehen als die getestete.
 
 - **Läuft als `node` (UID 1000), nicht als root.** Der häufigste vermeidbare Fehler in
   Produktions-Images. Wer eine Lücke in der Anwendung findet, steht sonst als root im Container.
-- **`HEALTHCHECK` gegen `/health`.** Der Endpoint prüft die Datenbank mit `SELECT 1` und antwortet
-  503, wenn sie fehlt. `node -e` statt `curl`, weil Alpine kein curl mitbringt.
+- **`HEALTHCHECK` gegen `/health/live`.** Der Endpoint sagt nur, dass der Prozess antwortet, und fragt
+  die Datenbank nicht. Bis zum 24.12.2026 war es `/health` mit `SELECT 1` alle 30 Sekunden; das hielt
+  die Datenbank bei Neon dauerhaft wach (Kapitel 17). Die Datenbank prüft der Deploy über `/health`.
+  `node -e` statt `curl`, weil Alpine kein curl mitbringt.
 - **Exec-Form beim `CMD`**, kein `npm run start:prod`. In der Shell-Form wäre PID 1 eine Shell, die
   SIGTERM nicht weiterreicht – der Prozess würde beim Deploy nach Ablauf der Frist hart
   abgeschossen statt sauber herunterzufahren.

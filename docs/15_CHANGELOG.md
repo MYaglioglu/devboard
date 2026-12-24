@@ -7,6 +7,10 @@ Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/).
 
 ## [Unreleased]
 
+### Behoben
+- **Der `HEALTHCHECK` im Image hält die Datenbank nicht mehr wach** – neuer Endpoint `/health/live`
+  ohne Datenbankabfrage; `/health` prüft die Datenbank weiterhin und dient dem Nachweis nach dem Deploy
+
 ### Geändert
 - **Die Oberfläche duzt durchgehend** – 15 Texte im Frontend und 4 Fehlermeldungen des Backends,
   passend zum Board-Assistenten

@@ -67,8 +67,13 @@ Zwei Fragen, die oft verwechselt werden:
 | **Liveness** | Läuft der Prozess überhaupt? | Neustart hilft |
 | **Readiness** | Kann er Anfragen bedienen? | Neustart hilft **nicht**, wenn die Datenbank weg ist – die Instanz gehört nur aus dem Verkehr genommen |
 
-`GET /health` deckt beides ab: Dass er antwortet, beweist Liveness. `checks.database` beantwortet
-die Readiness-Frage. Bei wachsender Anwendung trennt man das in `/health/live` und `/health/ready`.
+Beides hat einen eigenen Endpoint:
+
+- **`GET /health/live`** antwortet mit `200` und `{ "status": "ok", "uptimeSeconds": 301 }`, ohne die
+  Datenbank zu fragen. Ihn ruft der `HEALTHCHECK` im Image alle 30 Sekunden auf.
+- **`GET /health`** prüft zusätzlich die Datenbank. Ihn ruft der Deploy auf, um die neue Fassung von
+  außen nachzuweisen. Für häufige automatische Abfragen ist er nicht gedacht: Jeder Aufruf hält die
+  Datenbank bei Neon wach.
 
 ---
 
